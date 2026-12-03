@@ -1,0 +1,1294 @@
+<!doctype html>
+<html lang="es" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>THE COMMITTEE · Simulador 3D de Defensa de Título — INACAP</title>
+    <link rel="icon" type="image/png" href="/logo-the-committee.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #08070b;
+        --surface: #0e0d15;
+        --surface-2: #151320;
+        --border: rgba(255, 255, 255, 0.09);
+        --text: #f5f5f4;
+        --muted: #a8a29e;
+        --amber: #f59e0b;
+        --amber-light: #fcd34d;
+        --red: #ef4444;
+        --emerald: #10b981;
+        --cyan: #22d3ee;
+        --pink: #ec4899;
+        --violet: #a855f7;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        scroll-behavior: smooth;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
+      }
+
+      body {
+        min-height: 100vh;
+        overflow-x: hidden;
+        background:
+          radial-gradient(ellipse 70% 42% at 50% -5%, rgba(245, 158, 11, 0.16), transparent 65%),
+          radial-gradient(circle at 88% 35%, rgba(236, 72, 153, 0.08), transparent 40%),
+          radial-gradient(circle at 12% 75%, rgba(34, 211, 238, 0.07), transparent 42%),
+          var(--bg);
+      }
+
+      .grid-bg {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 0;
+        opacity: 0.045;
+        background-image:
+          linear-gradient(to right, #f5f5f4 1px, transparent 1px),
+          linear-gradient(to bottom, #f5f5f4 1px, transparent 1px);
+        background-size: 48px 48px;
+      }
+
+      .laser-top {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 2px;
+        z-index: 60;
+        background: linear-gradient(90deg, transparent, var(--red), var(--amber), var(--cyan), transparent);
+      }
+
+      .font-game {
+        font-family: "Barlow Condensed", "Space Grotesk", sans-serif;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .mono {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+      }
+
+      .cut {
+        clip-path: polygon(
+          0 0,
+          calc(100% - 14px) 0,
+          100% 14px,
+          100% 100%,
+          14px 100%,
+          0 calc(100% - 14px)
+        );
+      }
+
+      .cut-sm {
+        clip-path: polygon(
+          0 0,
+          calc(100% - 9px) 0,
+          100% 9px,
+          100% 100%,
+          9px 100%,
+          0 calc(100% - 9px)
+        );
+      }
+
+      .container {
+        position: relative;
+        z-index: 2;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* HEADER */
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: rgba(8, 7, 11, 0.86);
+        backdrop-filter: blur(14px);
+        border-bottom: 1px solid var(--border);
+      }
+
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 68px;
+        gap: 16px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        text-decoration: none;
+        color: #fff;
+      }
+
+      .dot-live {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--red);
+        box-shadow: 0 0 10px var(--red);
+        animation: pulse 1.8s infinite;
+      }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.5; transform: scale(0.86); }
+      }
+
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+      }
+
+      .nav-links a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        transition: color 0.18s;
+      }
+
+      .nav-links a:hover {
+        color: var(--amber-light);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 11px 22px;
+        font-weight: 800;
+        text-decoration: none;
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: all 0.18s ease;
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 18px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+
+      .btn-amber {
+        background: var(--amber);
+        color: #0a090d;
+        box-shadow: 0 0 30px rgba(245, 158, 11, 0.3);
+      }
+
+      .btn-amber:hover {
+        background: #fbbf24;
+        transform: translateY(-1px);
+        box-shadow: 0 0 42px rgba(245, 158, 11, 0.48);
+      }
+
+      .btn-ghost {
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text);
+        border-color: var(--border);
+      }
+
+      .btn-ghost:hover {
+        border-color: rgba(245, 158, 11, 0.55);
+        color: var(--amber-light);
+      }
+
+      /* HERO */
+      .hero {
+        padding: 72px 0 64px;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 40px;
+        align-items: center;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        background: rgba(245, 158, 11, 0.12);
+        border-left: 3px solid var(--amber);
+        color: var(--amber-light);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      .hero h1 {
+        margin-top: 16px;
+        font-size: clamp(50px, 6.2vw, 84px);
+        line-height: 0.92;
+        font-weight: 800;
+      }
+
+      .hero h1 span {
+        color: var(--amber);
+      }
+
+      .hero p {
+        margin-top: 18px;
+        color: #d6d3d1;
+        font-size: 15px;
+        line-height: 1.65;
+        max-width: 540px;
+      }
+
+      .hero-cta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 26px;
+      }
+
+      .hero-stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-top: 28px;
+        max-width: 500px;
+      }
+
+      .stat {
+        background: rgba(14, 13, 21, 0.85);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--amber);
+        padding: 10px 12px;
+      }
+
+      .stat strong {
+        display: block;
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 28px;
+        line-height: 1;
+        color: #fff;
+      }
+
+      .stat span {
+        font-size: 10px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      /* HUD SIMULATOR WIDGET */
+      .hud-preview {
+        background: linear-gradient(180deg, rgba(16, 15, 24, 0.96), rgba(9, 8, 14, 0.98));
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        box-shadow: 0 28px 90px rgba(0, 0, 0, 0.78);
+        padding: 18px;
+      }
+
+      .hud-topbar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 10px;
+        margin-bottom: 14px;
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+
+      .dual-timers {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+
+      .timer-box {
+        background: rgba(0, 0, 0, 0.55);
+        border: 1px solid var(--border);
+        padding: 12px;
+        text-align: center;
+      }
+
+      .timer-val {
+        font-family: "Barlow Condensed", sans-serif;
+        font-size: 40px;
+        font-weight: 800;
+        line-height: 1;
+        margin: 4px 0;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .comp-box {
+        margin-top: 12px;
+        background: rgba(0, 0, 0, 0.5);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--emerald);
+        padding: 12px;
+      }
+
+      .comp-segments {
+        display: grid;
+        grid-template-columns: repeat(10, 1fr);
+        gap: 4px;
+        margin: 8px 0;
+      }
+
+      .comp-seg {
+        height: 7px;
+        background: rgba(255, 255, 255, 0.1);
+        transition: background 0.25s;
+      }
+
+      .vinetas-row {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 6px;
+        margin-top: 10px;
+      }
+
+      .vineta-btn {
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid var(--border);
+        color: #e7e5e4;
+        padding: 7px 6px;
+        font-size: 10px;
+        font-family: "JetBrains Mono", monospace;
+        cursor: pointer;
+        transition: all 0.15s;
+      }
+
+      .vineta-btn:hover,
+      .vineta-btn.active {
+        border-color: var(--amber);
+        background: rgba(245, 158, 11, 0.16);
+        color: #fff;
+      }
+
+      .slide-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+        gap: 8px;
+      }
+
+      .slide-btn {
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid var(--border);
+        color: #fff;
+        padding: 6px 12px;
+        font-size: 11px;
+        font-family: "JetBrains Mono", monospace;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .slide-btn:hover {
+        border-color: var(--amber);
+        color: var(--amber-light);
+      }
+
+      /* SECTIONS */
+      section {
+        padding: 68px 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+      }
+
+      .sec-head {
+        margin-bottom: 34px;
+      }
+
+      .sec-head .tag {
+        color: var(--amber);
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+      }
+
+      .sec-head h2 {
+        font-size: clamp(34px, 4.2vw, 52px);
+        line-height: 0.98;
+        margin-top: 6px;
+      }
+
+      .sec-head p {
+        margin-top: 10px;
+        color: var(--muted);
+        font-size: 14px;
+        max-width: 650px;
+        line-height: 1.6;
+      }
+
+      /* 3 MODOS */
+      .modes-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        align-items: stretch;
+      }
+
+      .mode-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 26px;
+        background: linear-gradient(180deg, rgba(18, 16, 28, 0.94), rgba(10, 9, 15, 0.96));
+        border: 1px solid var(--border);
+        min-height: 360px;
+      }
+
+      .mode-card.featured {
+        border: 2px solid var(--amber);
+        background: linear-gradient(180deg, rgba(35, 24, 10, 0.95), rgba(12, 10, 15, 0.98));
+        box-shadow: 0 0 70px rgba(245, 158, 11, 0.2);
+        transform: translateY(-8px);
+      }
+
+      .mode-card.sandbox {
+        border-color: rgba(236, 72, 153, 0.4);
+      }
+
+      .mode-card.disabled {
+        opacity: 0.65;
+        filter: grayscale(35%);
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      .mode-card h3 {
+        font-size: 36px;
+        margin-top: 12px;
+        line-height: 1;
+      }
+
+      .mode-card p {
+        margin-top: 10px;
+        font-size: 13px;
+        color: #d6d3d1;
+        line-height: 1.55;
+      }
+
+      .mode-list {
+        list-style: none;
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
+        font-size: 11px;
+        color: var(--muted);
+        display: grid;
+        gap: 7px;
+      }
+
+      /* PROTOCOLO Y JUECES */
+      .steps-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 14px;
+        margin-bottom: 30px;
+      }
+
+      .step-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-top: 3px solid var(--amber);
+        padding: 18px;
+      }
+
+      .step-num {
+        font-size: 11px;
+        color: var(--amber);
+        font-weight: 800;
+        letter-spacing: 0.18em;
+      }
+
+      .step-card h4 {
+        font-size: 22px;
+        margin-top: 6px;
+      }
+
+      .step-card p {
+        margin-top: 6px;
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      .judges-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+
+      .judge-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        padding: 20px;
+      }
+
+      /* INFORME 300S */
+      .report-grid {
+        display: grid;
+        grid-template-columns: 1.1fr 0.9fr;
+        gap: 24px;
+        align-items: start;
+      }
+
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        padding: 22px;
+      }
+
+      .bar-row {
+        margin-bottom: 12px;
+      }
+
+      .bar-meta {
+        display: flex;
+        justify-content: space-between;
+        font-size: 11px;
+        margin-bottom: 4px;
+      }
+
+      .bar-track {
+        height: 7px;
+        background: rgba(255, 255, 255, 0.08);
+        margin-bottom: 3px;
+      }
+
+      .bar-fill-real {
+        height: 100%;
+        background: var(--amber);
+      }
+
+      .bar-fill-over {
+        height: 100%;
+        background: var(--red);
+      }
+
+      .bar-fill-rec {
+        height: 4px;
+        background: rgba(34, 211, 238, 0.72);
+      }
+
+      .sec8-list {
+        list-style: none;
+        display: grid;
+        gap: 8px;
+      }
+
+      .sec8-list li {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: rgba(0, 0, 0, 0.45);
+        border: 1px solid var(--border);
+        padding: 9px 12px;
+        font-size: 12px;
+      }
+
+      .sec8-list strong {
+        color: var(--amber);
+        font-family: "JetBrains Mono", monospace;
+      }
+
+      /* AVATAR DEMO + EXTRAS */
+      .avatar-grid {
+        display: grid;
+        grid-template-columns: 320px 1fr;
+        gap: 24px;
+        align-items: stretch;
+      }
+
+      .canvas-wrap {
+        background: radial-gradient(circle at 50% 20%, rgba(245, 158, 11, 0.2), #0a0910 72%);
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+      }
+
+      .swatches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .swatch {
+        width: 28px;
+        height: 28px;
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        cursor: pointer;
+      }
+
+      .swatch.active {
+        border-color: #fff;
+        transform: scale(1.1);
+      }
+
+      .pill-btn {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid var(--border);
+        color: #e7e5e4;
+        padding: 6px 12px;
+        font-size: 11px;
+        font-family: "JetBrains Mono", monospace;
+        cursor: pointer;
+      }
+
+      .pill-btn.active {
+        background: var(--amber);
+        color: #09080c;
+        border-color: var(--amber);
+        font-weight: 800;
+      }
+
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 36px 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .footer-inner {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+      }
+
+      @media (max-width: 960px) {
+        .hero-grid,
+        .modes-grid,
+        .steps-grid,
+        .judges-grid,
+        .report-grid,
+        .avatar-grid {
+          grid-template-columns: 1fr;
+        }
+        .mode-card.featured {
+          transform: none;
+        }
+        .nav-links {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="laser-top"></div>
+    <div class="grid-bg"></div>
+
+    <header>
+      <div class="container nav">
+        <a href="#" class="brand">
+          <span class="dot-live"></span>
+          <span class="font-game" style="font-size: 28px; font-weight: 800">
+            THE <span style="color: var(--amber)">COMMITTEE</span>
+          </span>
+          <span
+            class="mono cut-sm"
+            style="
+              background: rgba(245, 158, 11, 0.14);
+              color: var(--amber-light);
+              font-size: 10px;
+              padding: 3px 8px;
+              font-weight: 800;
+            "
+            >INACAP · TIHI84</span
+          >
+        </a>
+
+        <nav class="nav-links mono">
+          <a href="#modos">Modos</a>
+          <a href="#protocolo">Protocolo & Jueces</a>
+          <a href="#informe">Informe 300s</a>
+          <a href="#avatar">Avatar & PDF</a>
+        </nav>
+
+        <a href="http://localhost:5179" class="btn btn-amber cut-sm">▶ JUGAR AHORA</a>
+      </div>
+    </header>
+
+    <main>
+      <!-- HERO + DEMO INTERACTIVA DEL HUD -->
+      <section class="hero" style="border-top: none">
+        <div class="container hero-grid">
+          <div>
+            <div class="eyebrow mono">SIMULADOR 3D DE DEFENSA DE TÍTULO · IA EN VIVO</div>
+            <h1 class="font-game">
+              ENTRENA TU <span>DEFENSA REAL</span> EN UN AUDITORIO 3D
+            </h1>
+            <p>
+              Camina desde el pasillo, ubícate frente al televisor y deja que el
+              <strong>Prof. Marcelo Leiva</strong> inicie el cronómetro oficial de
+              <strong>5 minutos</strong>. Expones con puntero láser frente a 3 jueces 3D
+              articulados con IA, barra de comprensión en tiempo real e informe final con
+              redistribución exacta a <strong>300 segundos</strong>.
+            </p>
+
+            <div class="hero-cta">
+              <a href="http://localhost:5179" class="btn btn-amber cut">▶ ABRIR SIMULADOR 3D</a>
+              <a href="#informe" class="btn btn-ghost cut">VER INFORME DE 8 SECCIONES</a>
+            </div>
+
+            <div class="hero-stats">
+              <div class="stat cut-sm">
+                <strong>05:00</strong>
+                <span class="mono">Doble cronómetro</span>
+              </div>
+              <div class="stat cut-sm">
+                <strong>3 JUECES</strong>
+                <span class="mono">3D Articulados + IA</span>
+              </div>
+              <div class="stat cut-sm">
+                <strong>8 SECC.</strong>
+                <span class="mono">Informe exacto 300s</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- PREVIEW INTERACTIVO DEL NUEVO HUD -->
+          <div class="hud-preview cut">
+            <div class="hud-topbar mono">
+              <span style="display: inline-flex; align-items: center; gap: 6px; color: #e7e5e4">
+                <span class="dot-live" style="background: var(--emerald); box-shadow: 0 0 8px var(--emerald)"></span>
+                DEFENSA EN CURSO · DEMO INTERACTIVA
+              </span>
+              <span style="color: var(--amber)">INACAP · SIMULADOR</span>
+            </div>
+
+            <div class="dual-timers">
+              <div class="timer-box cut-sm">
+                <div class="mono" style="font-size: 9px; color: var(--muted)">TIEMPO RESTANTE</div>
+                <div id="hud-global" class="timer-val" style="color: #fff">04:52</div>
+                <div class="mono" style="font-size: 9px; color: #78716c">De 05:00 minutos</div>
+              </div>
+              <div class="timer-box cut-sm">
+                <div class="mono" style="font-size: 9px; color: var(--cyan)">EN ESTA LÁMINA</div>
+                <div id="hud-lamina" class="timer-val" style="color: #a5f3fc">00:08</div>
+                <div class="mono" style="font-size: 9px; color: var(--cyan)">Tiempo transcurrido ↑</div>
+              </div>
+            </div>
+
+            <div id="comp-box" class="comp-box cut-sm">
+              <div style="display: flex; justify-content: space-between; align-items: center">
+                <span class="mono" style="font-size: 9px; color: var(--muted)">COMPRENSIÓN COMISIÓN</span>
+                <strong id="comp-pct" class="font-game" style="font-size: 22px; color: var(--emerald)">84% · CONVENCIENDO</strong>
+              </div>
+              <div id="comp-segs" class="comp-segments"></div>
+              <div class="mono" style="font-size: 10px; color: #d6d3d1">
+                Prueba las viñetas 3D que flotan sobre cada docente:
+              </div>
+              <div class="vinetas-row">
+                <button class="vineta-btn active" data-comp="86" data-estado="CONVENCIENDO" data-color="#10b981">👍 Le gusta</button>
+                <button class="vineta-btn" data-comp="52" data-estado="CON DUDAS" data-color="#f59e0b">🤔 Dudas</button>
+                <button class="vineta-btn" data-comp="38" data-estado="NO CONVENCE" data-color="#f97316">👎 No gusta</button>
+                <button class="vineta-btn" data-comp="22" data-estado="NO ENTIENDEN" data-color="#ef4444">❓ No entiende</button>
+              </div>
+            </div>
+
+            <div class="slide-controls">
+              <button id="btn-prev" class="slide-btn cut-sm">← Anterior</button>
+              <div style="text-align: center">
+                <div id="slide-title" class="font-game" style="font-size: 20px; color: #fff">01 · PORTADA</div>
+                <div id="slide-counter" class="mono" style="font-size: 10px; color: var(--muted)">Lámina 1 de 14</div>
+              </div>
+              <button id="btn-next" class="slide-btn cut-sm">Siguiente →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 1: 3 MODOS EN TARJETAS GRANDES -->
+      <section id="modos">
+        <div class="container">
+          <div class="sec-head">
+            <div class="tag mono">01 PLAY · SELECCIÓN DE MODO</div>
+            <h2 class="font-game">TRES MODOS DE JUEGO</h2>
+            <p>
+              Elige entre un ensayo formal frente a la comisión, un modo libre para distender con tu
+              equipo o el próximo modo competitivo PvP entre estudiantes.
+            </p>
+          </div>
+
+          <div class="modes-grid">
+            <!-- SANDBOX -->
+            <div class="mode-card sandbox cut">
+              <div>
+                <span class="badge cut-sm mono" style="background: rgba(236, 72, 153, 0.2); color: #f9a8d4">
+                  DISPONIBLE
+                </span>
+                <h3 class="font-game" style="color: #fbcfe8">SANDBOX</h3>
+                <p>
+                  Modo libre con físicas 3D, emotes completos en primera y tercera persona y
+                  secretos ocultos dentro del auditorio.
+                </p>
+                <ul class="mode-list mono">
+                  <li>▸ Rueda de objetos [B]: tomate, zapato, avión, café</li>
+                  <li>▸ Rueda de emotes 3D [G]: 👍 🖕 👋 👏 💃 🫡</li>
+                  <li>▸ Esquina secreta “???” y cuarto evaluador sorpresa</li>
+                </ul>
+              </div>
+              <a href="http://localhost:5179" class="btn cut-sm" style="margin-top: 22px; background: var(--pink); color: #09080c">
+                ▶ JUGAR SANDBOX
+              </a>
+            </div>
+
+            <!-- DEFENSA DE TÍTULO (CENTRO DESTACADA) -->
+            <div class="mode-card featured cut">
+              <div>
+                <span class="badge cut-sm mono" style="background: var(--amber); color: #09080c">
+                  ★ MODO PRINCIPAL
+                </span>
+                <h3 class="font-game" style="color: #fff">DEFENSA DE TÍTULO</h3>
+                <p>
+                  Simulación formal y seria sin bromas ni distracciones. Protocolo automático de 5
+                  minutos, revisión en vivo e informe final con IA.
+                </p>
+                <ul class="mode-list mono" style="color: #fde68a">
+                  <li>▸ Protocolo automático de Marcelo Leiva al ubicarte frente al TV</li>
+                  <li>▸ 3 evaluadores IA con conocimiento progresivo estricto</li>
+                  <li>▸ Barra de comprensión + viñetas 3D + informe exacto 300 s</li>
+                </ul>
+              </div>
+              <a href="http://localhost:5179" class="btn btn-amber cut-sm" style="margin-top: 22px">
+                ▶ JUGAR DEFENSA
+              </a>
+            </div>
+
+            <!-- DEFENSA PVP -->
+            <div class="mode-card disabled cut">
+              <div>
+                <span class="badge cut-sm mono" style="background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4)">
+                  🔒 PRÓXIMAMENTE
+                </span>
+                <h3 class="font-game" style="color: #d6d3d1">DEFENSA PVP</h3>
+                <p>
+                  Hasta 8 jugadores con sorteo aleatorio de roles: expositores vs. 3 jueces reales
+                  sentados en la mesa con Notebook IA privado.
+                </p>
+                <ul class="mode-list mono">
+                  <li>▸ Sorteo 100% aleatorio de expositores y comisión</li>
+                  <li>▸ Notebook IA con detector de incoherencias en vivo</li>
+                  <li>▸ Interrogación individual con aislamiento anti-soplo</li>
+                </ul>
+              </div>
+              <div class="btn cut-sm" style="margin-top: 22px; background: rgba(255, 255, 255, 0.06); color: #a8a29e; cursor: not-allowed">
+                🔒 PRÓXIMAMENTE
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 2: PROTOCOLO AUTOMÁTICO Y JUECES ARTICULADOS -->
+      <section id="protocolo">
+        <div class="container">
+          <div class="sec-head">
+            <div class="tag mono">INMERSIÓN 3D · PROTOCOLO REAL</div>
+            <h2 class="font-game">INICIO AUTOMÁTICO Y JUECES ARTICULADOS</h2>
+            <p>
+              Cada profesor posee identidad propia, mobiliario ejecutivo (silla ergonómica, libreta
+              y taza) y animaciones procedurales en tiempo real: parpadeo, lip-sync, toma de
+              apuntes, mano al mentón cuando duda y viñetas emoji sobre su cabeza.
+            </p>
+          </div>
+
+          <div class="steps-grid">
+            <div class="step-card cut-sm">
+              <div class="step-num mono">PASO 01</div>
+              <h4 class="font-game">TOCA LA PUERTA [E]</h4>
+              <p>Anillo radial interactivo en el pasillo. Marcelo Leiva abre y te invita a pasar caminando a su silla.</p>
+            </div>
+            <div class="step-card cut-sm">
+              <div class="step-num mono">PASO 02</div>
+              <h4 class="font-game">FRENTE AL TV</h4>
+              <p>El sistema detecta automáticamente cuando te ubicas frente a la pantalla e inicia el protocolo.</p>
+            </div>
+            <div class="step-card cut-sm">
+              <div class="step-num mono">PASO 03</div>
+              <h4 class="font-game">CRONÓMETRO 05:00</h4>
+              <p>Marcelo entrega las instrucciones de 5 minutos, presiona el cronómetro en su mesa y suena el bip.</p>
+            </div>
+            <div class="step-card cut-sm">
+              <div class="step-num mono">PASO 04</div>
+              <h4 class="font-game">COMISIÓN EN VIVO</h4>
+              <p>Mide comprensión (0–100%), acumula tiempo por cada lámina y responde preguntas con rigor real.</p>
+            </div>
+          </div>
+
+          <div class="judges-grid">
+            <div class="judge-card cut-sm" style="border-left: 4px solid #38bdf8">
+              <div class="mono" style="font-size: 10px; color: #38bdf8">CASOS HIPOTÉTICOS</div>
+              <h3 class="font-game" style="font-size: 28px; margin-top: 4px">PROF. JOSÉ</h3>
+              <p style="font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.55">
+                Terno azul marino, lentes metálicos y enfoque práctico: pone a prueba tu sistema con
+                escenarios límite de operación real.
+              </p>
+            </div>
+            <div class="judge-card cut-sm" style="border-left: 4px solid var(--violet)">
+              <div class="mono" style="font-size: 10px; color: #c084fc">PERSPECTIVA EXTERNA</div>
+              <h3 class="font-game" style="font-size: 28px; margin-top: 4px">INVITADO ESPECIAL (?)</h3>
+              <p style="font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.55">
+                Silueta con gabardina de cuello alto y fedora: cuestiona decisiones desde afuera con
+                preguntas directas sobre impacto y negocio.
+              </p>
+            </div>
+            <div class="judge-card cut-sm" style="border-left: 4px solid var(--amber)">
+              <div class="mono" style="font-size: 10px; color: var(--amber)">JEFE DE CARRERA</div>
+              <h3 class="font-game" style="font-size: 28px; margin-top: 4px">PROF. MARCELO LEIVA</h3>
+              <p style="font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.55">
+                Terno grafito, barba ejecutiva y cronómetro en mesa: dirige el protocolo, exige
+                precisión terminológica y rigor de ingeniería.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 3: INFORME FINAL DE 8 SECCIONES + REDISTRIBUCIÓN 300s -->
+      <section id="informe">
+        <div class="container">
+          <div class="sec-head">
+            <div class="tag mono">POST-DEFENSA · RETROALIMENTACIÓN IA</div>
+            <h2 class="font-game">INFORME FINAL Y REDISTRIBUCIÓN EXACTA DE 300 s</h2>
+            <p>
+              Al terminar la exposición y las preguntas, la IA analiza tus tiempos reales por
+              diapositiva (acumulando visitas repetidas) junto con lo que dijiste para entregarte
+              recomendaciones concretas y una distribución optimizada que suma exactamente 5 minutos.
+            </p>
+          </div>
+
+          <div class="report-grid">
+            <div class="panel cut">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px">
+                <span class="font-game" style="font-size: 24px">REAL VS. RECOMENDADO</span>
+                <span class="mono cut-sm" style="background: rgba(239, 68, 68, 0.2); color: #fca5a5; padding: 3px 8px; font-size: 10px; font-weight: 800">
+                  EXCESO +42 s
+                </span>
+              </div>
+
+              <div class="bar-row">
+                <div class="bar-meta mono"><span>01 · Portada</span><span style="color: var(--amber-light)">14 s / 10 s (+4 s)</span></div>
+                <div class="bar-track"><div class="bar-fill-real" style="width: 35%"></div></div>
+                <div class="bar-fill-rec" style="width: 25%"></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta mono"><span>02 · Problema</span><span style="color: #fca5a5">38 s / 30 s (+8 s)</span></div>
+                <div class="bar-track"><div class="bar-fill-over" style="width: 92%"></div></div>
+                <div class="bar-fill-rec" style="width: 75%"></div>
+              </div>
+              <div class="bar-row">
+                <div class="bar-meta mono"><span>04 · Alcance</span><span style="color: #fca5a5">40 s / 25 s (+15 s)</span></div>
+                <div class="bar-track"><div class="bar-fill-over" style="width: 100%"></div></div>
+                <div class="bar-fill-rec" style="width: 62%"></div>
+              </div>
+              <div class="bar-row" style="margin-bottom: 0">
+                <div class="bar-meta mono"><span>05 · Procesos</span><span style="color: #fca5a5">35 s / 25 s (+10 s)</span></div>
+                <div class="bar-track"><div class="bar-fill-over" style="width: 87%"></div></div>
+                <div class="bar-fill-rec" style="width: 62%"></div>
+              </div>
+
+              <div class="cut-sm" style="margin-top: 16px; border-left: 3px solid var(--red); background: rgba(239, 68, 68, 0.1); padding: 12px; font-size: 12px">
+                <strong style="color: #fca5a5">Lámina 04 — Reducir 15 s:</strong> Evita enumerar
+                todas las historias de usuario; explica únicamente sus categorías principales y las
+                restricciones más relevantes.
+              </div>
+            </div>
+
+            <div class="panel cut">
+              <div class="font-game" style="font-size: 24px; margin-bottom: 12px">
+                ESTRUCTURA DEL INFORME (8 SECCIONES)
+              </div>
+              <ol class="sec8-list">
+                <li><strong>01</strong> Evaluación general de la defensa + Rango S–D</li>
+                <li><strong>02</strong> Evaluación individual de los expositores</li>
+                <li><strong>03</strong> Resumen de las preguntas de la comisión</li>
+                <li><strong>04</strong> Análisis de las respuestas entregadas</li>
+                <li><strong>05</strong> Análisis de tiempos por diapositiva</li>
+                <li><strong>06</strong> Consejos personalizados no genéricos</li>
+                <li><strong>07</strong> Propuesta optimizada de 5 minutos (300 s exactos)</li>
+                <li><strong>08</strong> Conclusión y plan para el siguiente ensayo</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECCIÓN 4: AVATAR INTERACTIVO + BIBLIOTECA PDF + ONLINE -->
+      <section id="avatar">
+        <div class="container">
+          <div class="sec-head">
+            <div class="tag mono">IDENTIDAD 3D & BIBLIOTECA PERSISTENTE</div>
+            <h2 class="font-game">PERSONALIZA TU AVATAR Y GUARDA TUS PDF</h2>
+            <p>
+              Tu presentación se guarda en IndexedDB para no volver a subirla cada vez, y tu avatar
+              se sincroniza en vivo con tus compañeros en el Lobby 3D y por chat de voz WebRTC.
+            </p>
+          </div>
+
+          <div class="avatar-grid">
+            <div class="canvas-wrap cut">
+              <canvas id="avatar-canvas" width="240" height="270"></canvas>
+              <button id="btn-rand-avatar" class="btn btn-amber cut-sm" style="margin-top: 10px; padding: 7px 16px; font-size: 15px">
+                ✦ ALEATORIO
+              </button>
+            </div>
+
+            <div class="panel cut" style="display: flex; flex-direction: column; justify-content: space-between; gap: 18px">
+              <div>
+                <div class="mono" style="font-size: 10px; color: var(--amber)">COLOR DE PIEL</div>
+                <div class="swatches" id="sw-piel"></div>
+
+                <div class="mono" style="font-size: 10px; color: var(--amber); margin-top: 14px">TRAJE / ROPA</div>
+                <div class="swatches" id="sw-ropa"></div>
+
+                <div class="mono" style="font-size: 10px; color: var(--amber); margin-top: 14px">ACCESORIO</div>
+                <div class="swatches" id="sw-gorro"></div>
+              </div>
+
+              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-top: 1px solid var(--border); padding-top: 16px">
+                <div class="cut-sm" style="background: rgba(0, 0, 0, 0.45); padding: 12px; border-left: 3px solid var(--cyan)">
+                  <div class="font-game" style="font-size: 20px; color: #fff">03 MIS PRESENTACIONES</div>
+                  <p style="font-size: 11px; color: var(--muted); margin-top: 4px">
+                    Biblioteca local en IndexedDB con miniatura, renombrado y selección en 1 clic.
+                  </p>
+                </div>
+                <div class="cut-sm" style="background: rgba(0, 0, 0, 0.45); padding: 12px; border-left: 3px solid var(--emerald)">
+                  <div class="font-game" style="font-size: 20px; color: #fff">ONLINE + VOZ WEBRTC</div>
+                  <p style="font-size: 11px; color: var(--muted); margin-top: 4px">
+                    Ensaya con tus compañeros en vivo con láser compartido, SSE y audio P2P.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-inner">
+        <div>
+          <strong class="font-game" style="font-size: 22px; color: #fff">THE COMMITTEE</strong>
+          <span class="mono" style="margin-left: 10px; font-size: 11px">
+            Proyecto de Título TIHI84 · Three.js + React + Fireworks AI + IndexedDB
+          </span>
+        </div>
+        <a href="http://localhost:5179" class="btn btn-amber cut-sm">▶ LANZAR SIMULADOR</a>
+      </div>
+    </footer>
+
+    <script>
+      // 1. Demo interactivo del HUD (doble cronómetro + láminas + viñetas)
+      const slides = [
+        "PORTADA", "PROBLEMA", "SOLUCIÓN", "ALCANCE", "PROCESOS",
+        "ARQUITECTURA", "OFFLINE-FIRST", "MODELO DE DATOS", "SEGURIDAD RLS",
+        "LEY 21.719", "DEMO EN VIVO", "PRUEBAS", "RESULTADOS", "CONCLUSIÓN"
+      ];
+      let slideIdx = 0;
+      let segGlobal = 292;
+      let segLamina = 8;
+
+      const elGlobal = document.getElementById("hud-global");
+      const elLamina = document.getElementById("hud-lamina");
+      const elTitle = document.getElementById("slide-title");
+      const elCounter = document.getElementById("slide-counter");
+
+      function fmt(s) {
+        const m = Math.floor(Math.max(0, s) / 60);
+        const r = Math.max(0, s) % 60;
+        return String(m).padStart(2, "0") + ":" + String(r).padStart(2, "0");
+      }
+
+      function renderSlide() {
+        elTitle.textContent = String(slideIdx + 1).padStart(2, "0") + " · " + slides[slideIdx];
+        elCounter.textContent = "Lámina " + (slideIdx + 1) + " de " + slides.length;
+      }
+
+      setInterval(() => {
+        segGlobal = segGlobal > 0 ? segGlobal - 1 : 300;
+        segLamina += 1;
+        elGlobal.textContent = fmt(segGlobal);
+        elLamina.textContent = fmt(segLamina);
+      }, 1000);
+
+      document.getElementById("btn-prev").onclick = () => {
+        if (slideIdx > 0) { slideIdx--; segLamina = 0; elLamina.textContent = "00:00"; renderSlide(); }
+      };
+      document.getElementById("btn-next").onclick = () => {
+        if (slideIdx < slides.length - 1) { slideIdx++; segLamina = 0; elLamina.textContent = "00:00"; renderSlide(); }
+      };
+
+      // Barra de comprensión y viñetas
+      const segWrap = document.getElementById("comp-segs");
+      const compPct = document.getElementById("comp-pct");
+      const compBox = document.getElementById("comp-box");
+      for (let i = 0; i < 10; i++) {
+        const d = document.createElement("div");
+        d.className = "comp-seg";
+        segWrap.appendChild(d);
+      }
+
+      function setComprension(pct, estado, color) {
+        compPct.textContent = pct + "% · " + estado;
+        compPct.style.color = color;
+        compBox.style.borderLeftColor = color;
+        const llenos = Math.round(pct / 10);
+        Array.from(segWrap.children).forEach((el, idx) => {
+          el.style.background = idx < llenos ? color : "rgba(255,255,255,0.1)";
+        });
+      }
+      setComprension(84, "CONVENCIENDO", "#10b981");
+
+      document.querySelectorAll(".vineta-btn").forEach((btn) => {
+        btn.onclick = () => {
+          document.querySelectorAll(".vineta-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          setComprension(Number(btn.dataset.comp), btn.dataset.estado, btn.dataset.color);
+        };
+      });
+
+      // 2. Demo interactivo de Avatar en Canvas
+      const pieles = ["#F8D9C4", "#E8BA9B", "#D19A72", "#B0744D", "#845032"];
+      const ropas = ["#1E293B", "#1D4ED8", "#7F1D1D", "#14532D", "#B45309"];
+      const gorros = ["Ninguno", "Birrete", "Jockey", "Corona", "Casco"];
+      const av = { piel: pieles[1], ropa: ropas[0], gorro: "Birrete" };
+
+      const canvas = document.getElementById("avatar-canvas");
+      const ctx = canvas.getContext("2d");
+
+      function dibujarAvatar() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // Pedestal
+        ctx.fillStyle = "rgba(245,158,11,0.22)";
+        ctx.beginPath();
+        ctx.ellipse(120, 245, 76, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Cuerpo
+        ctx.fillStyle = av.ropa;
+        ctx.fillRect(72, 134, 96, 102);
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(108, 134, 24, 48);
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(116, 142, 8, 42);
+        // Cabeza
+        ctx.fillStyle = av.piel;
+        ctx.beginPath();
+        ctx.arc(120, 96, 38, 0, Math.PI * 2);
+        ctx.fill();
+        // Ojos y sonrisa
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(106, 94, 4, 0, Math.PI * 2);
+        ctx.arc(134, 94, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#5c2424";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(120, 104, 12, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+        // Gorro
+        if (av.gorro === "Birrete") {
+          ctx.fillStyle = "#18181b";
+          ctx.fillRect(78, 52, 84, 9);
+          ctx.fillRect(94, 58, 52, 14);
+          ctx.strokeStyle = "#f59e0b";
+          ctx.beginPath(); ctx.moveTo(156, 56); ctx.lineTo(160, 82); ctx.stroke();
+        } else if (av.gorro === "Jockey") {
+          ctx.fillStyle = "#dc2626";
+          ctx.beginPath(); ctx.arc(120, 74, 38, Math.PI, 0); ctx.fill();
+          ctx.fillRect(114, 68, 52, 7);
+        } else if (av.gorro === "Corona") {
+          ctx.fillStyle = "#f59e0b";
+          ctx.beginPath();
+          ctx.moveTo(92, 64); ctx.lineTo(96, 42); ctx.lineTo(110, 56);
+          ctx.lineTo(120, 38); ctx.lineTo(130, 56); ctx.lineTo(144, 42);
+          ctx.lineTo(148, 64); ctx.closePath(); ctx.fill();
+        } else if (av.gorro === "Casco") {
+          ctx.fillStyle = "#facc15";
+          ctx.beginPath(); ctx.arc(120, 74, 40, Math.PI, 0); ctx.fill();
+          ctx.fillRect(76, 70, 88, 7);
+        }
+      }
+
+      function montarSwatches(id, lista, prop) {
+        const cont = document.getElementById(id);
+        lista.forEach((color) => {
+          const b = document.createElement("button");
+          b.className = "swatch" + (av[prop] === color ? " active" : "");
+          b.style.background = color;
+          b.onclick = () => {
+            av[prop] = color;
+            cont.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
+            b.classList.add("active");
+            dibujarAvatar();
+          };
+          cont.appendChild(b);
+        });
+      }
+
+      montarSwatches("sw-piel", pieles, "piel");
+      montarSwatches("sw-ropa", ropas, "ropa");
+
+      const contGorro = document.getElementById("sw-gorro");
+      gorros.forEach((g) => {
+        const b = document.createElement("button");
+        b.className = "pill-btn" + (av.gorro === g ? " active" : "");
+        b.textContent = g;
+        b.onclick = () => {
+          av.gorro = g;
+          contGorro.querySelectorAll(".pill-btn").forEach((s) => s.classList.remove("active"));
+          b.classList.add("active");
+          dibujarAvatar();
+        };
+        contGorro.appendChild(b);
+      });
+
+      document.getElementById("btn-rand-avatar").onclick = () => {
+        av.piel = pieles[Math.floor(Math.random() * pieles.length)];
+        av.ropa = ropas[Math.floor(Math.random() * ropas.length)];
+        av.gorro = gorros[Math.floor(Math.random() * gorros.length)];
+        dibujarAvatar();
+      };
+
+      dibujarAvatar();
+    </script>
+  </body>
+</html>

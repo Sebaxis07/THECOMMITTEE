@@ -1,0 +1,73 @@
+{
+  "cuentas": [
+    {
+      "id": "437dab2f-295f-4d48-acc2-68330031ac07",
+      "correo": "dpastora98@gmail.com",
+      "alias": "sebaxis",
+      "tag4": "2549",
+      "codigoId": "sebaxis#2549",
+      "passwordSalt": "31beec2dd5bd9a71abd350fc24e54084",
+      "passwordHash": "3b9d376714a83e84789af3864279b9db8bc875722c1e073bd180466a5f454aa4",
+      "amigosIds": [
+        "8349c182-72d4-4f5c-bd45-53d9b7dd1140",
+        "0be1c0cd-5b3b-4ab3-b148-efbbbfd6b98d"
+      ],
+      "bloqueadosIds": [],
+      "creadoEn": "2026-12-02T20:38:54.407Z"
+    },
+    {
+      "id": "8349c182-72d4-4f5c-bd45-53d9b7dd1140",
+      "correo": "thefilex07@gmail.com",
+      "alias": "Ñaaa",
+      "tag4": "9593",
+      "codigoId": "Ñaaa#9593",
+      "passwordSalt": "5f01738e9a6a31c4dabf67c01a5d9ac6",
+      "passwordHash": "a94b47c1cff7be68059e3a6718a1af6a7a1979fd13c9cdc50ed6c6072f508aed",
+      "amigosIds": [
+        "437dab2f-295f-4d48-acc2-68330031ac07"
+      ],
+      "bloqueadosIds": [],
+      "creadoEn": "2026-12-02T20:39:23.889Z"
+    },
+    {
+      "id": "20eb871b-291f-4258-8840-5e23c22fd896",
+      "correo": "",
+      "alias": "sebaxis",
+      "tag4": "5289",
+      "codigoId": "sebaxis#5289",
+      "passwordSalt": "10e39d617e61c24b2cfa30fa8b2e7e7d",
+      "passwordHash": "6de3adac60d3d9ffef33c1015dcb7d31ab12493815020b06701ee2434ca3f051",
+      "amigosIds": [],
+      "bloqueadosIds": [],
+      "creadoEn": "2026-12-02T23:40:48.942Z"
+    },
+    {
+      "id": "0be1c0cd-5b3b-4ab3-b148-efbbbfd6b98d",
+      "correo": "",
+      "alias": "sas",
+      "tag4": "8713",
+      "codigoId": "sas#8713",
+      "passwordSalt": "27258fcdef94227f5e8050f0d29239ba",
+      "passwordHash": "917456e4315cd73d1f14078d995200c65180b7971fc4b613ae9d5ca7c02ee5ad",
+      "amigosIds": [
+        "437dab2f-295f-4d48-acc2-68330031ac07"
+      ],
+      "bloqueadosIds": [],
+      "creadoEn": "2026-12-02T23:51:29.069Z"
+    }
+  ],
+  "solicitudes": [],
+  "notificacionesSala": [
+    {
+      "id": "654dcdb5-7221-4b0d-860d-f7925cd236ba",
+      "tipo": "invitacion_sala",
+      "deUsuarioId": "437dab2f-295f-4d48-acc2-68330031ac07",
+      "deCodigoId": "sebaxis#2549",
+      "deAlias": "sebaxis",
+      "paraUsuarioId": "8349c182-72d4-4f5c-bd45-53d9b7dd1140",
+      "salaId": "8UE7N8",
+      "salaNombre": "Defensa Pensión Señora Miriam",
+      "creadaEn": "2026-12-02T23:52:21.968Z"
+    }
+  ]
+}

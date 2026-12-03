@@ -1,0 +1,120 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background-color: #08070b;
+    font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
+  }
+  code,
+  kbd,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-game {
+  font-family: "Barlow Condensed", "Space Grotesk", sans-serif;
+  letter-spacing: 0.04em;
+}
+
+.game-cut {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 14px) 0,
+    100% 14px,
+    100% 100%,
+    14px 100%,
+    0 calc(100% - 14px)
+  );
+}
+
+.game-cut-sm {
+  clip-path: polygon(
+    0 0,
+    calc(100% - 9px) 0,
+    100% 9px,
+    100% 100%,
+    9px 100%,
+    0 calc(100% - 9px)
+  );
+}
+
+.game-vignette-left {
+  background: linear-gradient(
+    90deg,
+    rgba(6, 5, 9, 0.92) 0%,
+    rgba(6, 5, 9, 0.72) 34%,
+    rgba(6, 5, 9, 0.18) 62%,
+    transparent 100%
+  );
+}
+
+.game-vignette-bottom {
+  background: linear-gradient(
+    0deg,
+    rgba(6, 5, 9, 0.95) 0%,
+    rgba(6, 5, 9, 0.55) 26%,
+    transparent 55%
+  );
+}
+
+.hud-vignette-top {
+  background: linear-gradient(
+    180deg,
+    rgba(6, 5, 9, 0.82) 0%,
+    rgba(6, 5, 9, 0.32) 14%,
+    transparent 28%
+  );
+}
+
+.hud-glass {
+  background: rgba(9, 8, 15, 0.82);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.hud-keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  padding: 1px 5px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #fde68a;
+  background: rgba(0, 0, 0, 0.65);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-bottom-width: 2px;
+  border-radius: 3px;
+}
+
+@keyframes hudFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hud-animate-in {
+  animation: hudFadeSlide 180ms ease-out both;
+}
