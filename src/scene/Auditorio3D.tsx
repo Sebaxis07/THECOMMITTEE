@@ -60,7 +60,12 @@ interface Props {
   laminaEnsayoLobbyUrl?: string | null;
   etapaIntro: EtapaIntro3D;
   modoJuego: ModoJuegoSala;
+  permiteObjetosSandbox?: boolean;
+  permiteEmotes?: boolean;
+  permiteEasterEgg?: boolean;
+  usaRolesComision?: boolean;
   rolPvp?: "expositor" | "juez";
+  juezEnNotebook?: boolean;
   puestoJuezPvp?: number;
   puestosOcupadosHumanos?: number[];
   faseSecreto: FaseSecreto3D;
@@ -360,7 +365,12 @@ export function Auditorio3D({
   laminaEnsayoLobbyUrl,
   etapaIntro,
   modoJuego,
+  permiteObjetosSandbox,
+  permiteEmotes,
+  permiteEasterEgg,
+  usaRolesComision,
   rolPvp,
+  juezEnNotebook = false,
   puestoJuezPvp,
   puestosOcupadosHumanos,
   faseSecreto,
@@ -441,11 +451,21 @@ export function Auditorio3D({
     onSyncPosicionLaser
   };
 
+  const objetosSandboxHabilitados = permiteObjetosSandbox ?? modoJuego === "sandbox";
+  const emotesHabilitados = permiteEmotes ?? modoJuego === "sandbox";
+  const easterEggHabilitado = permiteEasterEgg ?? modoJuego === "sandbox";
+  const comisionHumanaActiva = usaRolesComision ?? modoJuego === "pvp";
+
   const estadoRef = useRef({
     enLobby,
     etapaIntro,
     modoJuego,
+    objetosSandboxHabilitados,
+    emotesHabilitados,
+    easterEggHabilitado,
+    comisionHumanaActiva,
     rolPvp,
+    juezEnNotebook,
     puestoJuezPvp,
     puestosOcupadosHumanos,
     faseSecreto,
@@ -467,7 +487,12 @@ export function Auditorio3D({
       enLobby,
       etapaIntro,
       modoJuego,
+      objetosSandboxHabilitados,
+      emotesHabilitados,
+      easterEggHabilitado,
+      comisionHumanaActiva,
       rolPvp,
+      juezEnNotebook,
       puestoJuezPvp,
       puestosOcupadosHumanos,
       faseSecreto,
@@ -494,7 +519,12 @@ export function Auditorio3D({
     enLobby,
     etapaIntro,
     modoJuego,
+    objetosSandboxHabilitados,
+    emotesHabilitados,
+    easterEggHabilitado,
+    comisionHumanaActiva,
     rolPvp,
+    juezEnNotebook,
     puestoJuezPvp,
     puestosOcupadosHumanos,
     faseSecreto,
@@ -513,7 +543,11 @@ export function Auditorio3D({
 
   // Reproducir eventos sandbox recibidos de compañeros por SSE
   useEffect(() => {
-    if (!eventoSandboxRemoto || modoJuego !== "sandbox") return;
+    if (
+      !eventoSandboxRemoto ||
+      (!objetosSandboxHabilitados && !emotesHabilitados)
+    )
+      return;
     if (
       eventoSandboxRemoto.subtipo === "lanzar" &&
       eventoSandboxRemoto.origen &&
@@ -544,7 +578,7 @@ export function Auditorio3D({
 
   // Disparar animación de mano 3D en 1ª persona cuando el usuario ejecuta un emote
   useEffect(() => {
-    if (!emoteLocalDisparado || modoJuego !== "sandbox") return;
+    if (!emoteLocalDisparado || (!emotesHabilitados && !enLobby)) return;
     dispararEmoteLocalRef.current?.(emoteLocalDisparado.emote);
   }, [emoteLocalDisparado, modoJuego]);
 
@@ -1217,7 +1251,7 @@ export function Auditorio3D({
     spawnProyectilRef.current = spawnProyectil;
 
     const intentarGolpeCuerpoACuerpo = () => {
-      if (estadoRef.current.modoJuego !== "sandbox") return;
+      if (!estadoRef.current.objetosSandboxHabilitados) return;
       const dirCam = new THREE.Vector3();
       camera.getWorldDirection(dirCam);
       let mejorProf: RigJuezArticulado | null = null;
@@ -1243,7 +1277,7 @@ export function Auditorio3D({
 
     const dispararAccionSandbox = () => {
       const obj = estadoRef.current.objetoEquipado;
-      if (estadoRef.current.modoJuego !== "sandbox" || obj === "laser") return;
+      if (!estadoRef.current.objetosSandboxHabilitados || obj === "laser") return;
       if (obj === "golpe") {
         intentarGolpeCuerpoACuerpo();
         return;
@@ -1328,9 +1362,9 @@ export function Auditorio3D({
           }
         }
 
-        // Interacción con la esquina secreta "???" (solo en modo Sandbox)
+        // Interacción con la esquina secreta "???" (Sandbox o Personalizada con Easter Egg)
         if (
-          estadoRef.current.modoJuego === "sandbox" &&
+          estadoRef.current.easterEggHabilitado &&
           cercaSecretoActual &&
           estadoRef.current.faseSecreto === "oculto" &&
           code === tCfg.interactuarPuerta
@@ -1341,9 +1375,9 @@ export function Auditorio3D({
           return;
         }
 
-        // Tecla F en modo Sandbox: lanzar objeto equipado o golpear profesor cercano
+        // Tecla F: lanzar objeto equipado o golpear profesor cercano
         if (
-          estadoRef.current.modoJuego === "sandbox" &&
+          estadoRef.current.objetosSandboxHabilitados &&
           code === "KeyF" &&
           !e.repeat &&
           (etapa === "exposicion" || etapa === "esperando_diapo")
@@ -1413,8 +1447,10 @@ export function Auditorio3D({
             // noop
           }
           arrastrandoMouse = true;
+        } else if (estadoRef.current.enLobby && llevandoPelota) {
+          lanzarPelotaEnMano();
         } else if (
-          estadoRef.current.modoJuego === "sandbox" &&
+          estadoRef.current.objetosSandboxHabilitados &&
           estadoRef.current.objetoEquipado !== "laser" &&
           (estadoRef.current.etapaIntro === "exposicion" ||
             estadoRef.current.etapaIntro === "esperando_diapo")
@@ -1495,21 +1531,37 @@ export function Auditorio3D({
 
     // Estado de interacciones del Hall Universitario (Lobby)
     let sentadoEnId: string | null = null;
+    let alturaOjosActual = 1.72;
     let bebidaTimer = 0;
+    let llevandoPelota = false;
     const pelotaVel = new THREE.Vector3(0, 0, 0);
     let puntosBasquet = 0;
     let cooldownCanasta = 0;
     let ultimoPromptLobbyFirma = "";
 
+    const lanzarPelotaEnMano = () => {
+      if (!llevandoPelota) return;
+      llevandoPelota = false;
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+      hall.pelotaMesh.position.copy(camera.position).addScaledVector(dir, 0.72);
+      hall.pelotaMesh.position.y -= 0.06;
+      pelotaVel.copy(dir).multiplyScalar(8.4);
+      pelotaVel.y += 2.4;
+    };
+
     const intentarInteraccionHall = (): boolean => {
       if (fpsPos.z < 6.1) return false;
-      // 1. Si ya está sentado -> levantarse
-      if (sentadoEnId) {
-        sentadoEnId = null;
-        fpsPos.y = 1.72;
+      // 1. Si lleva la pelota de básquet -> lanzarla hacia donde apunta la cámara
+      if (llevandoPelota) {
+        lanzarPelotaEnMano();
         return true;
       }
-      // 2. Sentarse en un sillón / banca cercano
+      // 2. Si ya está sentado -> levantarse
+      if (sentadoEnId) {
+        sentadoEnId = null;
+        return true;
+      }
+      // 3. Sentarse en un sillón / banca cercano
       for (const as of hall.asientos) {
         if (Math.hypot(fpsPos.x - as.x, fpsPos.z - as.z) < 1.85) {
           sentadoEnId = as.id;
@@ -1519,28 +1571,22 @@ export function Auditorio3D({
           return true;
         }
       }
-      // 3. Máquina expendedora -> bebida virtual en mano
+      // 4. Máquina expendedora -> bebida virtual en mano
       if (Math.hypot(fpsPos.x - hall.expendedoraPos.x, fpsPos.z - hall.expendedoraPos.z) < 2.2) {
         bebidaTimer = 2.6;
         callbacksRef.current.onEventoLobby?.("bebida");
         return true;
       }
-      // 4. TV de preparación -> avanzar diapositiva de ensayo
+      // 5. TV de preparación -> avanzar diapositiva de ensayo
       if (Math.hypot(fpsPos.x - hall.tvEnsayoPos.x, fpsPos.z - hall.tvEnsayoPos.z) < 3.2) {
         callbacksRef.current.onCambiarLaminaEnsayoLobby?.(1);
         return true;
       }
-      // 5. Pelota de básquetbol -> lanzar hacia el aro con física parabólica
+      // 6. Pelota de básquetbol -> agarrarla en mano para apuntar y lanzar tú mismo
       const pPos = hall.pelotaMesh.position;
-      if (Math.hypot(fpsPos.x - pPos.x, fpsPos.z - pPos.z) < 2.4) {
-        pPos.set(fpsPos.x, 1.55, fpsPos.z);
-        const haciaAro = hall.aroPos.clone().sub(pPos);
-        const tVuelo = 0.85;
-        pelotaVel.set(
-          haciaAro.x / tVuelo + (Math.random() - 0.5) * 0.35,
-          (haciaAro.y + 0.5 * 9.8 * tVuelo * tVuelo) / tVuelo,
-          haciaAro.z / tVuelo + (Math.random() - 0.5) * 0.25
-        );
+      if (Math.hypot(fpsPos.x - pPos.x, fpsPos.z - pPos.z) < 2.6) {
+        llevandoPelota = true;
+        pelotaVel.set(0, 0, 0);
         return true;
       }
       return false;
@@ -1603,7 +1649,19 @@ export function Auditorio3D({
       // Física de la pelota de básquetbol del Hall + detección de canasta
       if (cooldownCanasta > 0) cooldownCanasta = Math.max(0, cooldownCanasta - dt);
       const pPos = hall.pelotaMesh.position;
-      if (pelotaVel.lengthSq() > 0.001 || pPos.y > 0.165) {
+      if (!st.enLobby && llevandoPelota) {
+        llevandoPelota = false;
+      }
+      if (llevandoPelota) {
+        const dirVista = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+        const derVista = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+        pPos
+          .copy(camera.position)
+          .addScaledVector(dirVista, 0.72)
+          .addScaledVector(derVista, 0.22);
+        pPos.y -= 0.24 - Math.sin(t * 4.5) * 0.015;
+        hall.pelotaMesh.rotation.y += dt * 1.4;
+      } else if (pelotaVel.lengthSq() > 0.001 || pPos.y > 0.165) {
         pelotaVel.y -= 9.8 * dt;
         pPos.addScaledVector(pelotaVel, dt);
         hall.pelotaMesh.rotation.x += pelotaVel.z * dt * 2.5;
@@ -1616,6 +1674,16 @@ export function Auditorio3D({
           pelotaVel.x *= 0.85;
           pelotaVel.z *= 0.85;
           if (Math.abs(pelotaVel.y) < 0.35) pelotaVel.y = 0;
+        }
+        // Rebote en tablero de básquetbol
+        if (
+          pPos.x > 6.8 &&
+          pPos.y > 2.35 &&
+          pPos.y < 3.7 &&
+          Math.abs(pPos.z - hall.aroPos.z) < 0.82
+        ) {
+          pPos.x = 6.8;
+          pelotaVel.x = -Math.abs(pelotaVel.x) * 0.58;
         }
         // Rebote en límites del Hall
         if (pPos.x > 7.2 || pPos.x < -7.2) {
@@ -1630,7 +1698,7 @@ export function Auditorio3D({
         if (
           cooldownCanasta <= 0 &&
           pelotaVel.y < 0 &&
-          pPos.distanceTo(hall.aroPos) < 0.42
+          pPos.distanceTo(hall.aroPos) < 0.48
         ) {
           cooldownCanasta = 1.4;
           puntosBasquet += 1;
@@ -1642,7 +1710,9 @@ export function Auditorio3D({
       // Prompts contextuales interactivos dentro del Hall Universitario
       if (st.enLobby) {
         let promptObj: { tecla: string; accion: string } | null = null;
-        if (sentadoEnId) {
+        if (llevandoPelota) {
+          promptObj = { tecla: "CLIC / E", accion: "Lanzar pelota de básquet" };
+        } else if (sentadoEnId) {
           promptObj = { tecla: "E", accion: "Levantarse del asiento" };
         } else if (hall.asientos.some((a) => Math.hypot(fpsPos.x - a.x, fpsPos.z - a.z) < 1.85)) {
           promptObj = { tecla: "E", accion: "Sentarse a descansar" };
@@ -1650,8 +1720,8 @@ export function Auditorio3D({
           promptObj = { tecla: "E", accion: "Sacar bebida virtual" };
         } else if (Math.hypot(fpsPos.x - hall.tvEnsayoPos.x, fpsPos.z - hall.tvEnsayoPos.z) < 3.2) {
           promptObj = { tecla: "E", accion: "Siguiente diapositiva (Ensayo libre)" };
-        } else if (Math.hypot(fpsPos.x - pPos.x, fpsPos.z - pPos.z) < 2.4) {
-          promptObj = { tecla: "E", accion: "Lanzar pelota al aro" };
+        } else if (Math.hypot(fpsPos.x - pPos.x, fpsPos.z - pPos.z) < 2.6) {
+          promptObj = { tecla: "E", accion: "Agarrar pelota de básquet" };
         } else if (Math.abs(fpsPos.x) < 1.35 && fpsPos.z < 7.2) {
           promptObj = { tecla: "🔒", accion: "Puerta cerrada · Esperando a que todos estén listos" };
         }
@@ -1675,8 +1745,8 @@ export function Auditorio3D({
             : -1.78;
       puertaPivote.rotation.y += (anguloPuertaObjetivo - puertaPivote.rotation.y) * 0.08;
 
-      // Esquina secreta: solo visible en modo Sandbox
-      const esSandbox = st.modoJuego === "sandbox";
+      // Esquina secreta: visible cuando el Easter Egg está habilitado
+      const esSandbox = st.easterEggHabilitado;
       esquinaSecretaGrupo.visible = esSandbox;
       ledSecretoMat.emissiveIntensity =
         esSandbox && faseSec === "oculto" ? 1.2 + Math.sin(t * 4.5) * 0.8 : 0.2;
@@ -1749,9 +1819,20 @@ export function Auditorio3D({
 
         entry.grupo.position.x += dx * alphaPos;
         entry.grupo.position.z += dz * alphaPos;
-        // Bobbing suave al caminar para que no se vea rígido ni teletransportado
-        const bobComp = dist > 0.04 ? Math.abs(Math.sin(t * 11)) * 0.045 : 0;
-        entry.grupo.position.y += (bobComp - entry.grupo.position.y) * alphaPos;
+
+        // Detectar si este compañero está sentado en un sillón/banca del Hall Universitario
+        const compSentado =
+          st.enLobby &&
+          dist < 0.05 &&
+          hall.asientos.some((a) => Math.hypot(comp.x - a.x, comp.z - a.z) < 0.45);
+
+        // Bobbing suave al caminar o altura baja sobre el cojín al estar sentado
+        const objetivoYComp = compSentado
+          ? -0.24
+          : dist > 0.04
+            ? Math.abs(Math.sin(t * 11)) * 0.045
+            : 0;
+        entry.grupo.position.y += (objetivoYComp - entry.grupo.position.y) * alphaPos;
 
         // Interpolación por el ángulo más corto en yaw
         let diffYaw = comp.yaw - entry.grupo.rotation.y;
@@ -1759,7 +1840,7 @@ export function Auditorio3D({
         while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
         entry.grupo.rotation.y += diffYaw * alphaRot;
 
-        // Animación procedural (respiración, caminata con piernas/brazos) + Emote en 3ra persona
+        // Animación procedural (respiración, sentado, caminata con piernas/brazos) + Emote en 3ra persona
         const emComp = emotesCompaneros.get(comp.id);
         const modeloAv = entry.grupo.children[0];
         const bIzq = modeloAv?.userData?.brazoIzq as THREE.Group | undefined;
@@ -1773,7 +1854,8 @@ export function Auditorio3D({
           actualizarAnimacionAvatar(modeloAv, {
             t,
             dt,
-            caminando: dist > 0.04,
+            caminando: !compSentado && dist > 0.04,
+            sentado: compSentado,
             enEmote: emoteActivo,
             faseOffset: faseComp
           });
@@ -1868,7 +1950,7 @@ export function Auditorio3D({
       const puestosHumanos = new Set(st.puestosOcupadosHumanos ?? []);
       rigs.forEach((rig, idxRig) => {
         if (rig.id === "profeseba") return;
-        const ocupadoPorHumano = st.modoJuego === "pvp" && puestosHumanos.has(idxRig);
+        const ocupadoPorHumano = st.comisionHumanaActiva && puestosHumanos.has(idxRig);
         rig.grupo.visible = !ocupadoPorHumano;
         rig.halo.visible = !ocupadoPorHumano;
       });
@@ -1877,12 +1959,27 @@ export function Auditorio3D({
       // Cámara Primera Persona + Mecánica de Puerta (o Juez Sentado en PvP)
       // ------------------------------------------------------------------
       if (enFps) {
-        if (st.modoJuego === "pvp" && st.rolPvp === "juez") {
-          // Perspectiva del juez humano sentado en su puesto de la mesa mirando el escenario
+        if (st.comisionHumanaActiva && st.rolPvp === "juez") {
+          // Perspectiva del juez sentado: alterna suavemente entre 1ª persona (expositores) y acercamiento al Notebook
           const asientoX = posicionesX[st.puestoJuezPvp ?? 0] ?? 0.3;
           fpsPos.set(asientoX, 1.54, 1.52);
-          camera.position.set(asientoX, 1.54 + Math.sin(t * 1.4) * 0.004, 1.52);
-          camera.rotation.set(pitch, yaw, 0);
+          if (st.juezEnNotebook) {
+            const camNotebook = new THREE.Vector3(asientoX, 1.18, 1.08);
+            camera.position.lerp(camNotebook, Math.min(1, dt * 7));
+            camera.rotation.x += (-0.48 - camera.rotation.x) * Math.min(1, dt * 7);
+            camera.rotation.y += (0 - camera.rotation.y) * Math.min(1, dt * 7);
+            camera.rotation.z = 0;
+          } else {
+            const camAsiento = new THREE.Vector3(
+              asientoX,
+              1.54 + Math.sin(t * 1.4) * 0.004,
+              1.52
+            );
+            camera.position.lerp(camAsiento, Math.min(1, dt * 8));
+            camera.rotation.x += (pitch - camera.rotation.x) * Math.min(1, dt * 10);
+            camera.rotation.y += (yaw - camera.rotation.y) * Math.min(1, dt * 10);
+            camera.rotation.z = 0;
+          }
         } else if (faseSec === "entrada_puerta" || faseSec === "caminando") {
           // Cinemática 3D enfocando la puerta mientras entra Profe Seba
           const camDestino = new THREE.Vector3(0.2, 1.85, 2.35);
@@ -1934,8 +2031,9 @@ export function Auditorio3D({
           }
 
           const bob = moviendose ? Math.sin(t * 9.5) * 0.032 : Math.sin(t * 1.5) * 0.005;
-          const alturaOjos = sentadoEnId ? 1.24 : 1.72 + bob;
-          camera.position.set(fpsPos.x, alturaOjos, fpsPos.z);
+          const alturaOjosObjetivo = sentadoEnId ? 1.2 : 1.72 + bob;
+          alturaOjosActual += (alturaOjosObjetivo - alturaOjosActual) * Math.min(1, dt * 10);
+          camera.position.set(fpsPos.x, alturaOjosActual, fpsPos.z);
           camera.rotation.set(pitch, yaw, 0);
 
           // Mecánica de Mantener tecla de interacción frente a la puerta (solo cuando ya salió del Lobby)
@@ -1973,7 +2071,7 @@ export function Auditorio3D({
         }
 
         // Animación de mano(s) 3D de Emote en 1ª persona (Sandbox o Lobby interactivo)
-        if (emoteLocalTimer > 0 && emoteLocalActual && (st.modoJuego === "sandbox" || st.enLobby)) {
+        if (emoteLocalTimer > 0 && emoteLocalActual && (st.emotesHabilitados || st.enLobby)) {
           emoteLocalTimer = Math.max(0, emoteLocalTimer - dt);
           const faseEm = emoteLocalActual;
           manoEmoteDer.grupo.visible = true;

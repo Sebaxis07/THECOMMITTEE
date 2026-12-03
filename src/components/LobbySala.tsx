@@ -19,7 +19,13 @@ import {
   Users,
   X
 } from "lucide-react";
-import { puedeIniciarSala, type SalaDefensa, type VisibilidadSala } from "../lib/salasTipos";
+import {
+  puedeIniciarSala,
+  resolverReglasSala,
+  type RolPvp,
+  type SalaDefensa,
+  type VisibilidadSala
+} from "../lib/salasTipos";
 import { reproducirClickMenu, reproducirHoverMenu } from "../lib/sonidosEfectos";
 import { MiniAvatar2D } from "./PanelAvatar";
 
@@ -30,6 +36,7 @@ interface Props {
   promptInteraccion?: { tecla: string; accion: string } | null;
   onToggleListo: (listo: boolean) => Promise<void>;
   onAsignarLaser: (jugadorId: string) => Promise<void>;
+  onAsignarRol?: (jugadorId: string, rol: RolPvp) => Promise<void>;
   onCambiarVisibilidad: (visibilidad: VisibilidadSala) => Promise<void>;
   onAgregarNpc: () => Promise<void>;
   onQuitarNpc: (npcId: string) => Promise<void>;
@@ -58,6 +65,7 @@ export function LobbySala({
   promptInteraccion = null,
   onToggleListo,
   onAsignarLaser,
+  onAsignarRol,
   onCambiarVisibilidad,
   onAgregarNpc,
   onQuitarNpc,
@@ -77,7 +85,9 @@ export function LobbySala({
   const yo = sala.jugadores.find((j) => j.id === miJugadorId);
   const esLider = sala.anfitrionId === miJugadorId;
   const checkInicio = puedeIniciarSala(sala);
+  const reglas = resolverReglasSala(sala.modoJuego, sala.configPersonalizada);
   const totalListos = sala.jugadores.filter((j) => j.listo).length;
+  const totalJurados = sala.jugadores.filter((j) => j.rolPvp === "juez").length;
   const codigoVisible = `DF-${sala.id}`;
 
   // Atajos de teclado en Lobby: [R] Estoy Listo · [Enter] Iniciar Defensa (líder)
@@ -224,7 +234,7 @@ export function LobbySala({
               </>
             )}
             <span className="text-amber-300">G</span> EMOTES ·{" "}
-            <span className="text-amber-300">ESC</span> CURSOR
+            <span className="text-amber-300">ESC</span> PAUSA
           </div>
         )}
 
@@ -313,9 +323,15 @@ export function LobbySala({
                 <Users className="h-3 w-3 text-amber-400" /> INTEGRANTES
               </span>
               <span className="font-mono text-[10px] font-bold text-amber-300">
-                {sala.jugadores.length}/8 conectados
+                {sala.jugadores.length}/{reglas.maxJugadores} conectados
               </span>
             </div>
+            {reglas.modoRoles === "manual" && (
+              <div className="mb-2 flex items-center justify-between bg-cyan-500/10 px-2 py-1 font-mono text-[9px] text-cyan-200">
+                <span>ROLES MANUALES</span>
+                <span>JURADOS: {totalJurados}/3</span>
+              </div>
+            )}
 
             <div className="max-h-48 space-y-1.5 overflow-y-auto">
               {sala.jugadores.map((j) => {
@@ -337,10 +353,21 @@ export function LobbySala({
                           {j.esAnfitrion && <Crown className="h-3 w-3 shrink-0 text-amber-400" />}
                           {j.esNpc && <Bot className="h-3 w-3 shrink-0 text-cyan-300" />}
                         </div>
-                        <div className="flex items-center gap-1.5 font-mono text-[9px]">
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[9px]">
                           <span className="text-stone-400">
                             {j.esAnfitrion ? "Anfitrión" : "Integrante"}
                           </span>
+                          {reglas.modoRoles === "manual" && (
+                            <span
+                              className={`px-1 py-0.2 font-bold uppercase ${
+                                j.rolPvp === "juez"
+                                  ? "bg-rose-500/25 text-rose-300"
+                                  : "bg-cyan-500/20 text-cyan-300"
+                              }`}
+                            >
+                              {j.rolPvp === "juez" ? "JURADO" : "EXPOSITOR"}
+                            </span>
+                          )}
                           <span className={j.listo ? "font-bold text-emerald-400" : "text-amber-300/80"}>
                             · {j.listo ? "Listo" : "Preparándose"}
                           </span>
@@ -349,6 +376,27 @@ export function LobbySala({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">
+                      {esLider && reglas.modoRoles === "manual" && onAsignarRol && (
+                        <button
+                          type="button"
+                          title={
+                            j.rolPvp === "juez"
+                              ? "Cambiar a Expositor"
+                              : "Asignar como Jurado (Comisión)"
+                          }
+                          onClick={() => {
+                            reproducirClickMenu();
+                            void onAsignarRol(j.id, j.rolPvp === "juez" ? "expositor" : "juez");
+                          }}
+                          className={`px-1.5 py-0.5 font-mono text-[8px] font-extrabold uppercase transition ${
+                            j.rolPvp === "juez"
+                              ? "bg-rose-500/30 text-rose-200 hover:bg-rose-500/50"
+                              : "bg-cyan-500/20 text-cyan-200 hover:bg-cyan-500/40"
+                          }`}
+                        >
+                          {j.rolPvp === "juez" ? "→ EXP" : "→ JUR"}
+                        </button>
+                      )}
                       {esLider && (
                         <button
                           type="button"
@@ -385,7 +433,7 @@ export function LobbySala({
               })}
             </div>
 
-            {esLider && sala.jugadores.length < 8 && (
+            {esLider && sala.jugadores.length < reglas.maxJugadores && (
               <button
                 type="button"
                 onClick={() => {

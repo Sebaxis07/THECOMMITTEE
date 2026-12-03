@@ -111,6 +111,80 @@ export function sortearRolesPvp(
   };
 }
 
+/**
+ * Aplica los roles elegidos manualmente en el Lobby (modo Partida Personalizada):
+ * toma hasta 3 jugadores marcados como "juez" (garantizando al menos 1 expositor)
+ * y completa los asientos restantes de la comisión con profesores IA.
+ */
+export function aplicarRolesManuales(jugadores: JugadorSala[]): {
+  jugadoresActualizados: JugadorSala[];
+  asientosComision: AsientoComisionPvp[];
+  primerExpositorId: string | null;
+  tieneJuecesHumanos: boolean;
+} {
+  const posicionesMesaX = [-2.1, 0.3, 2.7];
+  const juecesElegidos = jugadores.filter((j) => j.rolPvp === "juez").slice(0, 3);
+  let expositores = jugadores.filter((j) => !juecesElegidos.some((jz) => jz.id === j.id));
+
+  // Garantizar al menos 1 expositor si todos fueron marcados como jurado
+  if (expositores.length === 0 && juecesElegidos.length > 0) {
+    const movido = juecesElegidos.pop()!;
+    expositores = [movido];
+  }
+
+  const juecesMap = new Map<string, number>();
+  juecesElegidos.forEach((j, idx) => juecesMap.set(j.id, idx));
+
+  const jugadoresActualizados: JugadorSala[] = jugadores.map((j) => {
+    const puesto = juecesMap.get(j.id);
+    if (puesto !== undefined) {
+      return {
+        ...j,
+        rolPvp: "juez",
+        puestoComision: puesto,
+        x: posicionesMesaX[puesto] ?? 0.3,
+        z: 1.55,
+        yaw: 0
+      };
+    }
+    const idxExp = expositores.findIndex((e) => e.id === j.id);
+    return {
+      ...j,
+      rolPvp: "expositor",
+      puestoComision: undefined,
+      x: -0.45 + (Math.max(0, idxExp) % 3) * 0.65,
+      z: 11.6 + Math.floor(Math.max(0, idxExp) / 3) * 0.65,
+      yaw: 0
+    };
+  });
+
+  const asientosComision: AsientoComisionPvp[] = [0, 1, 2].map((puesto) => {
+    const humano = juecesElegidos[puesto];
+    if (humano) {
+      return {
+        puesto,
+        tipo: "humano",
+        jugadorId: humano.id,
+        nombre: humano.nombre
+      };
+    }
+    const bot = COMISION_EVALUADORA[puesto] ?? COMISION_EVALUADORA[0];
+    return {
+      puesto,
+      tipo: "ia",
+      nombre: bot.nombre,
+      profesorBotId: bot.id as ProfesorId
+    };
+  });
+
+  return {
+    jugadoresActualizados,
+    asientosComision,
+    primerExpositorId: expositores[0]?.id ?? null,
+    tieneJuecesHumanos: juecesElegidos.length > 0
+  };
+}
+
 export interface MetricaExpositorPvp {
   jugadorId: string;
   nombre: string;

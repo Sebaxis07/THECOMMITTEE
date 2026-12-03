@@ -5,7 +5,9 @@ import {
   filtrarSalasPublicas,
   puedeIniciarSala,
   puedeUnirseASala,
+  resolverReglasSala,
   retirarJugadorDeSala,
+  sanearConfigPersonalizada,
   type ResumenSalaLista,
   type SalaDefensa
 } from "./salasTipos";
@@ -183,5 +185,31 @@ describe("salasTipos (reglas de lobby, Listo y láser exclusivo)", () => {
 
     // Búsqueda por código #PUB002
     expect(filtrarSalasPublicas(lista, { texto: "#pub002" }).map((s) => s.id)).toEqual(["PUB002"]);
+  });
+
+  it("sanea config personalizada y resuelve reglas efectivas para cada modo", () => {
+    const saneada = sanearConfigPersonalizada({
+      maxJugadores: 99,
+      duracionObjetivoSeg: 420,
+      permitirObjetosSandbox: true,
+      permitirEmotes: false,
+      permitirEasterEgg: true,
+      habilitarRondaPreguntas: false,
+      modoRoles: "manual"
+    });
+    expect(saneada.maxJugadores).toBe(8);
+    expect(saneada.duracionObjetivoSeg).toBe(420);
+
+    const reglasPers = resolverReglasSala("personalizada", saneada);
+    expect(reglasPers.permiteObjetosSandbox).toBe(true);
+    expect(reglasPers.permiteEmotes).toBe(false);
+    expect(reglasPers.permiteEasterEgg).toBe(true);
+    expect(reglasPers.habilitaRondaPreguntas).toBe(false);
+    expect(reglasPers.usaRolesComision).toBe(true);
+    expect(reglasPers.modoRoles).toBe("manual");
+
+    const reglasPractica = resolverReglasSala("practica");
+    expect(reglasPractica.permiteObjetosSandbox).toBe(false);
+    expect(reglasPractica.permiteEasterEgg).toBe(false);
   });
 });

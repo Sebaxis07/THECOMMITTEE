@@ -176,7 +176,9 @@ export function BuscadorPartidasPublicas({
               [
                 { id: "todos", label: "TODOS" },
                 { id: "practica", label: "DEFENSA" },
-                { id: "sandbox", label: "SANDBOX" }
+                { id: "pitch", label: "PITCH" },
+                { id: "sandbox", label: "SANDBOX" },
+                { id: "personalizada", label: "PERSONALIZADA" }
               ] as const
             ).map((opt) => {
               const activo = filtroModo === opt.id;
@@ -287,6 +289,7 @@ export function BuscadorPartidasPublicas({
               const pctCupo = Math.min(100, Math.round((s.cantidadJugadores / s.maxJugadores) * 100));
               const esSandbox = s.modoJuego === "sandbox";
               const esPvp = s.modoJuego === "pvp";
+              const esPers = s.modoJuego === "personalizada";
 
               return (
                 <div
@@ -296,7 +299,9 @@ export function BuscadorPartidasPublicas({
                       ? "border-pink-500/35 hover:border-pink-400"
                       : esPvp
                         ? "border-red-500/35 hover:border-red-400"
-                        : "border-white/15 hover:border-emerald-400"
+                        : esPers
+                          ? "border-cyan-500/40 hover:border-cyan-400"
+                          : "border-white/15 hover:border-emerald-400"
                   }`}
                 >
                   <div className="space-y-3">
@@ -309,7 +314,9 @@ export function BuscadorPartidasPublicas({
                               ? "bg-pink-500/20 text-pink-300"
                               : esPvp
                                 ? "bg-red-500/25 text-red-300"
-                                : "bg-amber-500/20 text-amber-300"
+                                : esPers
+                                  ? "bg-cyan-500/20 text-cyan-300"
+                                  : "bg-amber-500/20 text-amber-300"
                           }`}
                         >
                           {esSandbox ? (
@@ -319,7 +326,15 @@ export function BuscadorPartidasPublicas({
                           ) : (
                             <GraduationCap className="h-3 w-3" />
                           )}
-                          {esSandbox ? "SANDBOX" : esPvp ? "DEFENSA PVP" : "DEFENSA DE TÍTULO"}
+                          {esSandbox
+                            ? "SANDBOX"
+                            : esPvp
+                              ? "DEFENSA PVP"
+                              : esPers
+                                ? "PERSONALIZADA"
+                                : s.modoJuego === "pitch"
+                                  ? "MODO PITCH"
+                                  : "DEFENSA DE TÍTULO"}
                         </span>
 
                         <span className="inline-flex items-center gap-1 bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-emerald-300">

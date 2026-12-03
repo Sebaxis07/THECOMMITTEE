@@ -30,7 +30,8 @@ describe("avatarConfig (saneamiento y aleatorizador)", () => {
     expect(res.decoracion).toBe("cadena_oro");
     expect(res.marcaCara).toBe("curita");
     expect(res.lentes).toBe(AVATAR_DEFECTO.lentes);
-    expect(res.expresion).toBe("bigote");
+    expect(res.velloFacial).toBe("bigote");
+    expect(res.expresion).toBe("serio");
     expect(res.colorRopa).toBe(AVATAR_DEFECTO.colorRopa);
   });
 

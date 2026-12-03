@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { generarAvatarAleatorio, sanearAvatar } from "./avatarConfig";
-import { MAX_JUGADORES_SALA, sortearRolesPvp } from "./pvpLogica";
+import { aplicarRolesManuales, sortearRolesPvp } from "./pvpLogica";
 
 const NOMBRES_NPC = [
   "NPC Camila",
@@ -15,11 +15,17 @@ import {
   asignarPortadorLaser,
   puedeIniciarSala,
   puedeUnirseASala,
+  resolverReglasSala,
   retirarJugadorDeSala,
+  sanearConfigPersonalizada,
+  sanearConfigPitch,
+  type ConfigPersonalizadaSala,
+  type ConfigPitchSala,
   type EtapaIntroCompartida,
   type LaminaCompartida,
   type ModoJuegoSala,
   type ResumenSalaLista,
+  type RolPvp,
   type SalaDefensa,
   type VisibilidadSala
 } from "./salasTipos";
@@ -117,6 +123,7 @@ export async function manejarPeticionSalas(
         .filter((s) => s.visibilidad === "publica")
         .map((s) => {
           const anf = s.jugadores.find((j) => j.id === s.anfitrionId);
+          const reglas = resolverReglasSala(s.modoJuego, s.configPersonalizada);
           return {
             id: s.id,
             nombreSala: s.nombreSala,
@@ -125,7 +132,7 @@ export async function manejarPeticionSalas(
             anfitrionNombre: anf?.nombre ?? "Anfitrión",
             estado: s.estado,
             cantidadJugadores: s.jugadores.length,
-            maxJugadores: MAX_JUGADORES_SALA,
+            maxJugadores: reglas.maxJugadores,
             nombrePdf: s.nombrePdf,
             totalLaminas: s.totalLaminas,
             creadaEn: s.creadaEn
@@ -143,7 +150,19 @@ export async function manejarPeticionSalas(
           ? "sandbox"
           : body.modoJuego === "pvp"
             ? "pvp"
-            : "practica";
+            : body.modoJuego === "personalizada"
+              ? "personalizada"
+              : body.modoJuego === "pitch"
+                ? "pitch"
+                : "practica";
+      const configPersonalizada =
+        modoJuego === "personalizada"
+          ? sanearConfigPersonalizada(body.configPersonalizada as Partial<ConfigPersonalizadaSala>)
+          : undefined;
+      const configPitch =
+        modoJuego === "pitch"
+          ? sanearConfigPitch(body.configPitch as Partial<ConfigPitchSala>)
+          : undefined;
       const visibilidad: VisibilidadSala = body.visibilidad === "privada" ? "privada" : "publica";
       const jugadorId = String(body.jugadorId || "").trim();
       const jugadorNombre = String(body.jugadorNombre || "").trim();
@@ -160,6 +179,8 @@ export async function manejarPeticionSalas(
         id,
         nombreSala,
         modoJuego,
+        configPersonalizada,
+        configPitch,
         visibilidad,
         invitadosSocialIds: usuarioSocialId ? [usuarioSocialId] : [],
         anfitrionId: jugadorId,
@@ -177,6 +198,7 @@ export async function manejarPeticionSalas(
             avatar: sanearAvatar(body.avatar),
             listo: false,
             esAnfitrion: true,
+            rolPvp: "expositor",
             x: -0.45,
             z: 11.6,
             yaw: 0
@@ -271,10 +293,11 @@ export async function manejarPeticionSalas(
       if (!jugadorId || !jugadorNombre) {
         return responderJson(res, 400, { error: "Falta nombre o ID del jugador." });
       }
+      const reglasSala = resolverReglasSala(sala.modoJuego, sala.configPersonalizada);
       const acceso = puedeUnirseASala(sala, {
         jugadorId,
         usuarioSocialId,
-        maxJugadores: MAX_JUGADORES_SALA
+        maxJugadores: reglasSala.maxJugadores
       });
       if (!acceso.ok) {
         return responderJson(res, acceso.codigo === "privada" ? 403 : 400, {
@@ -340,9 +363,10 @@ export async function manejarPeticionSalas(
           error: "Solo se pueden agregar NPCs antes de iniciar la defensa."
         });
       }
-      if (sala.jugadores.length >= MAX_JUGADORES_SALA) {
+      const reglasNpc = resolverReglasSala(sala.modoJuego, sala.configPersonalizada);
+      if (sala.jugadores.length >= reglasNpc.maxJugadores) {
         return responderJson(res, 400, {
-          error: `La sala alcanzó el máximo de ${MAX_JUGADORES_SALA} jugadores.`
+          error: `La sala alcanzó el máximo de ${reglasNpc.maxJugadores} jugadores.`
         });
       }
       const nombresUsados = new Set(sala.jugadores.map((j) => j.nombre));
@@ -426,6 +450,54 @@ export async function manejarPeticionSalas(
       return responderJson(res, 200, { sala: actualizada });
     }
 
+    // POST /api/salas/:id/rol -> en Personalizada (manual), el LÍDER asigna Expositor o Jurado
+    if (method === "POST" && accion === "rol") {
+      const solicitanteId = String(body.solicitanteId || "").trim();
+      const jugadorId = String(body.jugadorId || "").trim();
+      const rol: RolPvp = body.rol === "juez" ? "juez" : "expositor";
+      if (solicitanteId && solicitanteId !== sala.anfitrionId) {
+        return responderJson(res, 403, {
+          error: "Solo el líder de la sala puede asignar roles."
+        });
+      }
+      if (sala.estado !== "lobby") {
+        return responderJson(res, 400, {
+          error: "Solo se pueden cambiar roles antes de iniciar la defensa."
+        });
+      }
+      const reglasRol = resolverReglasSala(sala.modoJuego, sala.configPersonalizada);
+      if (reglasRol.modoRoles !== "manual") {
+        return responderJson(res, 400, {
+          error: "Esta sala no usa asignación manual de roles."
+        });
+      }
+      const objetivo = sala.jugadores.find((j) => j.id === jugadorId);
+      if (!objetivo) {
+        return responderJson(res, 404, { error: "Jugador no encontrado en la sala." });
+      }
+      if (rol === "juez") {
+        const juradosActuales = sala.jugadores.filter(
+          (j) => j.id !== jugadorId && j.rolPvp === "juez"
+        ).length;
+        const expositoresRestantes = sala.jugadores.filter(
+          (j) => j.id !== jugadorId && j.rolPvp !== "juez"
+        ).length;
+        if (juradosActuales >= 3) {
+          return responderJson(res, 400, {
+            error: "La comisión evaluadora tiene un máximo de 3 jurados."
+          });
+        }
+        if (expositoresRestantes < 1) {
+          return responderJson(res, 400, {
+            error: "Debe quedar al menos 1 expositor en la sala."
+          });
+        }
+      }
+      objetivo.rolPvp = rol;
+      difundirSala(salaId);
+      return responderJson(res, 200, { sala });
+    }
+
     // POST /api/salas/:id/iniciar -> solo el LÍDER inicia cuando todos están listos
     if (method === "POST" && accion === "iniciar") {
       const solicitanteId = String(body.solicitanteId || "").trim();
@@ -438,38 +510,42 @@ export async function manejarPeticionSalas(
       if (!check.ok) {
         return responderJson(res, 400, { error: check.motivo });
       }
-      if (sala.modoJuego === "pvp") {
-        // Sorteo 100% aleatorio de 3 evaluadores (humanos + IA) y expositores
-        const { jugadoresActualizados, asientosComision, primerExpositorId } = sortearRolesPvp(
-          sala.jugadores
-        );
-        sala.jugadores = jugadoresActualizados;
-        const portadorEsExpositor = jugadoresActualizados.some(
+      const reglasInicio = resolverReglasSala(sala.modoJuego, sala.configPersonalizada);
+      if (reglasInicio.usaRolesComision) {
+        const resultadoRoles =
+          reglasInicio.modoRoles === "manual"
+            ? aplicarRolesManuales(sala.jugadores)
+            : { ...sortearRolesPvp(sala.jugadores), tieneJuecesHumanos: true };
+
+        sala.jugadores = resultadoRoles.jugadoresActualizados;
+        const portadorEsExpositor = resultadoRoles.jugadoresActualizados.some(
           (j) => j.id === sala.portadorLaserId && j.rolPvp === "expositor"
         );
-        if (!portadorEsExpositor && primerExpositorId) {
-          sala.portadorLaserId = primerExpositorId;
+        if (!portadorEsExpositor && resultadoRoles.primerExpositorId) {
+          sala.portadorLaserId = resultadoRoles.primerExpositorId;
         }
-        const participacionInicial: NonNullable<SalaDefensa["estadoPvp"]>["participacion"] = {};
-        for (const j of jugadoresActualizados) {
-          if (j.rolPvp === "expositor") {
-            participacionInicial[j.id] = {
-              segundosHabla: 0,
-              palabras: 0,
-              laminas: [],
-              fragmentos: [],
-              incoherencias: []
-            };
+        if (sala.modoJuego === "pvp" || resultadoRoles.tieneJuecesHumanos) {
+          const participacionInicial: NonNullable<SalaDefensa["estadoPvp"]>["participacion"] = {};
+          for (const j of resultadoRoles.jugadoresActualizados) {
+            if (j.rolPvp === "expositor") {
+              participacionInicial[j.id] = {
+                segundosHabla: 0,
+                palabras: 0,
+                laminas: [],
+                fragmentos: [],
+                incoherencias: []
+              };
+            }
           }
+          sala.estadoPvp = {
+            fasePvp: "exposicion",
+            asientosComision: resultadoRoles.asientosComision,
+            participacion: participacionInicial,
+            turnoComisionIdx: 0,
+            interrogacionActiva: null,
+            historialNotas: []
+          };
         }
-        sala.estadoPvp = {
-          fasePvp: "exposicion",
-          asientosComision,
-          participacion: participacionInicial,
-          turnoComisionIdx: 0,
-          interrogacionActiva: null,
-          historialNotas: []
-        };
       }
       sala.estado = "en_curso";
       difundirSala(salaId);
@@ -583,10 +659,13 @@ export async function manejarPeticionSalas(
       return responderJson(res, 200, { sala });
     }
 
-    // POST /api/salas/:id/secreto -> desbloquea el evento secreto PIN 6767 (solo en modo Sandbox)
+    // POST /api/salas/:id/secreto -> desbloquea el evento secreto PIN 6767
     if (method === "POST" && accion === "secreto") {
-      if (sala.modoJuego !== "sandbox") {
-        return responderJson(res, 403, { error: "El secreto solo está disponible en modo Sandbox." });
+      const reglasSec = resolverReglasSala(sala.modoJuego, sala.configPersonalizada);
+      if (!reglasSec.permiteEasterEgg) {
+        return responderJson(res, 403, {
+          error: "El Easter Egg secreto está desactivado en esta sala."
+        });
       }
       const pin = String(body.pin || "").trim();
       if (pin !== "6767") {
@@ -597,17 +676,24 @@ export async function manejarPeticionSalas(
       return responderJson(res, 200, { sala });
     }
 
-    // POST /api/salas/:id/sandbox -> proyectiles 3D, golpes y emotes en vivo (solo Sandbox)
+    // POST /api/salas/:id/sandbox -> proyectiles 3D, golpes y emotes en vivo
     if (method === "POST" && accion === "sandbox") {
-      if (sala.modoJuego !== "sandbox") {
-        return responderJson(res, 403, { error: "Acciones disponibles solo en modo Sandbox." });
-      }
       const subtipo =
         body.subtipo === "golpe_profesor"
           ? "golpe_profesor"
           : body.subtipo === "emote"
             ? "emote"
             : "lanzar";
+      const reglasSb = resolverReglasSala(sala.modoJuego, sala.configPersonalizada);
+      const permitido =
+        subtipo === "emote"
+          ? sala.estado === "lobby" || reglasSb.permiteEmotes
+          : reglasSb.permiteObjetosSandbox;
+      if (!permitido) {
+        return responderJson(res, 403, {
+          error: "Esta función de Sandbox está desactivada en esta sala."
+        });
+      }
       difundirEventoRaw(salaId, {
         tipo: "sandbox",
         de: String(body.de || ""),

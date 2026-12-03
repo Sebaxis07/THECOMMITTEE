@@ -1,0 +1,362 @@
+{
+  "project": "Sistema de Conciliación y Gestión Operativa — Pensión Señora Miriam",
+  "exportedAt": "2026-12-03T03:47:35.693Z",
+  "method": "Diagnóstico cualitativo por niveles; sin calificación automática",
+  "counts": {
+    "answered": 7,
+    "unknown": 0
+  },
+  "questions": [
+    {
+      "id": 1,
+      "area": "Negocio y problemática",
+      "level": "Fundamentos",
+      "q": "¿Quiénes son los clientes de la pensión y quiénes reciben los servicios?",
+      "response": "dos personas, la administradora que es la madre de maria que dirige la pension, y la maria que se encarga del dia a dia y de las compras de insumos",
+      "confidence": "alta",
+      "status": "respondida"
+    },
+    {
+      "id": 2,
+      "area": "Negocio y problemática",
+      "level": "Comprensión y aplicación",
+      "q": "¿Cómo se registraban los consumos y las reservas antes del sistema?",
+      "response": "A mano en cuadernos todos",
+      "confidence": "alta",
+      "status": "respondida"
+    },
+    {
+      "id": 3,
+      "area": "Negocio y problemática",
+      "level": "Justificación y límites",
+      "q": "¿Por qué las diferencias de consumo afectan la confianza de las empresas aunque se cobre el contrato completo?",
+      "response": "porque la pension no tenia como respaldar esa diferencias por estar en muchos papeles",
+      "confidence": "",
+      "status": "respondida"
+    },
+    {
+      "id": 4,
+      "area": "Solución y alcance",
+      "level": "Fundamentos",
+      "q": "¿Qué problema principal busca resolver el sistema?",
+      "response": "no solo digitalizar los procesos sino crear una linea trazable en todo el negocio",
+      "confidence": "alta",
+      "status": "respondida"
+    },
+    {
+      "id": 5,
+      "area": "Solución y alcance",
+      "level": "Comprensión y aplicación",
+      "q": "¿Qué funcionalidades complementarias se incluyeron y cuáles se descartaron?",
+      "response": "el gestion de stock, el guia paso a paso, se descarto el abono de garantia",
+      "confidence": "alta",
+      "status": "respondida"
+    },
+    {
+      "id": 6,
+      "area": "Solución y alcance",
+      "level": "Justificación y límites",
+      "q": "¿Cómo justificarías el alcance y su viabilidad con la evidencia disponible?",
+      "response": "evaluamos la viabilidad del mvp segun las necesidades de la administradoras, y la complejidad de cada dolor, y luego de ser evaluados, no podemos hacer un sistema que no cumpla con lo requerido, por lo cual quedo en 42 historias",
+      "confidence": "media",
+      "status": "respondida"
+    },
+    {
+      "id": 7,
+      "area": "Procesos de negocio",
+      "level": "Fundamentos",
+      "q": "Describe el recorrido de un consumo desde su registro hasta la prefactura.",
+      "response": "la clienta",
+      "confidence": "",
+      "status": "respondida"
+    },
+    {
+      "id": 8,
+      "area": "Procesos de negocio",
+      "level": "Comprensión y aplicación",
+      "q": "¿Qué ocurre si la cantidad de consumos no coincide con la nómina?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 9,
+      "area": "Procesos de negocio",
+      "level": "Justificación y límites",
+      "q": "¿Qué diferencia existe entre justificar un descuadre y corregir un consumo mal registrado?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 10,
+      "area": "Objetivos e indicadores",
+      "level": "Fundamentos",
+      "q": "¿Cuál es el objetivo general del proyecto?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 11,
+      "area": "Objetivos e indicadores",
+      "level": "Comprensión y aplicación",
+      "q": "Menciona tres objetivos específicos y cómo se medirían.",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 12,
+      "area": "Objetivos e indicadores",
+      "level": "Justificación y límites",
+      "q": "¿Qué indicadores están comprobados y cuáles necesitan validación?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 13,
+      "area": "Metodología",
+      "level": "Fundamentos",
+      "q": "¿Por qué cambiaron de Scrum a Kanban?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 14,
+      "area": "Metodología",
+      "level": "Comprensión y aplicación",
+      "q": "¿Cómo funciona su tablero y cómo priorizaron las historias?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 15,
+      "area": "Metodología",
+      "level": "Justificación y límites",
+      "q": "¿Qué evidencia tienen de que la organización del trabajo se ajustó a su capacidad?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 16,
+      "area": "Arquitectura",
+      "level": "Fundamentos",
+      "q": "Describe los componentes principales desde el celular hasta el servidor.",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 17,
+      "area": "Arquitectura",
+      "level": "Comprensión y aplicación",
+      "q": "¿Qué función cumplen Caddy, GoTrue, PostgREST y PostgreSQL?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 18,
+      "area": "Arquitectura",
+      "level": "Justificación y límites",
+      "q": "¿Por qué eligieron una PWA frente a otras alternativas?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 19,
+      "area": "Offline y sincronización",
+      "level": "Fundamentos",
+      "q": "¿Qué sucede cuando la encargada registra un consumo sin internet?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 20,
+      "area": "Offline y sincronización",
+      "level": "Comprensión y aplicación",
+      "q": "¿Cuándo puede verlo la administradora desde otro dispositivo?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 21,
+      "area": "Offline y sincronización",
+      "level": "Justificación y límites",
+      "q": "¿Qué sucede si se pierde el celular antes de sincronizar o se reenvía una operación?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 22,
+      "area": "Ledger y seguridad",
+      "level": "Fundamentos",
+      "q": "¿Qué significa que el libro de consumos sea inmutable?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 23,
+      "area": "Ledger y seguridad",
+      "level": "Comprensión y aplicación",
+      "q": "¿Cómo se corrige un consumo y qué evidencia queda?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 24,
+      "area": "Ledger y seguridad",
+      "level": "Justificación y límites",
+      "q": "¿Cómo se impide que la encargada acceda a información financiera?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 25,
+      "area": "Infraestructura y escalabilidad",
+      "level": "Fundamentos",
+      "q": "¿Qué recursos tiene el servidor propuesto y qué servicios ejecuta?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 26,
+      "area": "Infraestructura y escalabilidad",
+      "level": "Comprensión y aplicación",
+      "q": "¿Qué evidencia tienen para justificar su dimensionamiento?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 27,
+      "area": "Infraestructura y escalabilidad",
+      "level": "Justificación y límites",
+      "q": "¿Qué harías si el negocio creciera cinco veces y hubiera operaciones simultáneas?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 28,
+      "area": "Pruebas y validación",
+      "level": "Fundamentos",
+      "q": "¿Qué tipos de pruebas realizaron y qué comprueba cada uno?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 29,
+      "area": "Pruebas y validación",
+      "level": "Comprensión y aplicación",
+      "q": "¿Qué diferencia hay entre una prueba histórica, una prueba aprobada en la versión final y una pendiente?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 30,
+      "area": "Pruebas y validación",
+      "level": "Justificación y límites",
+      "q": "¿Cómo comprobarías que la conciliación y la sincronización funcionan correctamente bajo carga?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 31,
+      "area": "Factibilidad y normativa",
+      "level": "Fundamentos",
+      "q": "¿Por qué la solución es viable técnica e implementativamente?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 32,
+      "area": "Factibilidad y normativa",
+      "level": "Comprensión y aplicación",
+      "q": "¿Qué controles de protección de datos contemplaron y qué queda por verificar?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 33,
+      "area": "Factibilidad y normativa",
+      "level": "Justificación y límites",
+      "q": "¿Por qué una prefactura no sustituye una factura tributaria?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 34,
+      "area": "Economía",
+      "level": "Fundamentos",
+      "q": "¿Qué costos anuales contempla la operación del sistema?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 35,
+      "area": "Economía",
+      "level": "Comprensión y aplicación",
+      "q": "¿Cómo se obtuvo la comparación con la alternativa comercial y qué excluye?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 36,
+      "area": "Economía",
+      "level": "Justificación y límites",
+      "q": "¿Cómo explicarías si económicamente conviene mantener la solución cuando aumentan sus costos?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 37,
+      "area": "Entrega y continuidad",
+      "level": "Fundamentos",
+      "q": "¿Qué entregarán a la clienta y qué queda fuera del alcance posterior?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 38,
+      "area": "Entrega y continuidad",
+      "level": "Comprensión y aplicación",
+      "q": "¿Qué debe configurar un técnico antes de poner el sistema en producción?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    },
+    {
+      "id": 39,
+      "area": "Entrega y continuidad",
+      "level": "Justificación y límites",
+      "q": "¿Cómo demostrarías que otro profesional puede instalar, mantener y restaurar el sistema sin ustedes?",
+      "response": "",
+      "confidence": "",
+      "status": "pendiente"
+    }
+  ]
+}

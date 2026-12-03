@@ -3,11 +3,19 @@ import {
   AlertTriangle,
   Bot,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  FileText,
   Laptop,
   Loader2,
   Lock,
+  NotebookPen,
+  Plus,
+  Radio,
   Send,
   Sparkles,
+  Trash2,
   UserCheck,
   VolumeX
 } from "lucide-react";
@@ -15,8 +23,18 @@ import type {
   ResultadoCopilotoJuezPvp,
   ResultadoRepreguntaPvp
 } from "../lib/fireworksCliente";
+import type { LaminaPdf } from "../lib/pdfLector";
 import type { MetricaExpositorPvp } from "../lib/pvpLogica";
 import type { EstadoSalaPvp } from "../lib/salasTipos";
+
+export type TabNotebookJuez = "ia" | "laminas" | "notas" | "evaluar";
+
+interface NotaPersonalJuez {
+  id: string;
+  lamina: number;
+  texto: string;
+  hora: string;
+}
 
 function fmtTiempo(seg: number): string {
   const m = Math.floor(seg / 60);
@@ -27,9 +45,13 @@ function fmtTiempo(seg: number): string {
 interface PropsNotebook {
   abierto: boolean;
   onToggleAbierto: () => void;
+  tabActiva?: TabNotebookJuez;
+  onCambiarTab?: (tab: TabNotebookJuez) => void;
   miJugadorId: string;
   miNombre: string;
   laminaActualNum: number;
+  laminasDisponibles?: LaminaPdf[];
+  laminasVistasIndices?: number[];
   estadoPvp: EstadoSalaPvp;
   metricas: MetricaExpositorPvp[];
   recomendacionIa: string;
@@ -52,8 +74,12 @@ interface PropsNotebook {
 export function NotebookJuezPvp({
   abierto,
   onToggleAbierto,
+  tabActiva,
+  onCambiarTab,
   miJugadorId,
   laminaActualNum,
+  laminasDisponibles = [],
+  laminasVistasIndices = [0],
   estadoPvp,
   metricas,
   recomendacionIa,
@@ -72,9 +98,50 @@ export function NotebookJuezPvp({
   onFinalizarExposicionNpcs,
   turnoActualEsJuezNpc = false
 }: PropsNotebook) {
+  const [tabLocal, setTabLocal] = useState<TabNotebookJuez>("ia");
+  const tab = tabActiva ?? tabLocal;
+  const setTab = (t: TabNotebookJuez) => {
+    setTabLocal(t);
+    onCambiarTab?.(t);
+  };
   const [textoPregunta, setTextoPregunta] = useState("");
   const [nota, setNota] = useState(5.8);
   const [comentario, setComentario] = useState("");
+  const [notasPersonales, setNotasPersonales] = useState<NotaPersonalJuez[]>([]);
+  const [borradorNota, setBorradorNota] = useState("");
+  const [indiceLaminaConsulta, setIndiceLaminaConsulta] = useState(0);
+
+  const laminasConsultables = laminasDisponibles.filter((_, idx) =>
+    laminasVistasIndices.includes(idx) || idx < laminaActualNum
+  );
+  const laminaConsultada =
+    laminasConsultables[Math.min(indiceLaminaConsulta, Math.max(0, laminasConsultables.length - 1))] ??
+    laminasDisponibles[0] ??
+    null;
+
+  const fragmentosEnVivo = Object.entries(estadoPvp.participacion).flatMap(([id, reg]) => {
+    const met = metricas.find((m) => m.jugadorId === id);
+    return reg.fragmentos.map((texto, idx) => ({
+      key: `${id}-${idx}`,
+      autor: met?.nombre || "Expositor",
+      texto
+    }));
+  });
+
+  const agregarNotaPersonal = () => {
+    const limpio = borradorNota.trim();
+    if (!limpio) return;
+    setNotasPersonales((prev) => [
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        lamina: laminaActualNum,
+        texto: limpio,
+        hora: new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })
+      },
+      ...prev
+    ]);
+    setBorradorNota("");
+  };
 
   const asientoTurno =
     estadoPvp.asientosComision[estadoPvp.turnoComisionIdx % estadoPvp.asientosComision.length];
@@ -82,26 +149,18 @@ export function NotebookJuezPvp({
   const interrogacion = estadoPvp.interrogacionActiva;
 
   if (!abierto) {
-    return (
-      <button
-        type="button"
-        onClick={onToggleAbierto}
-        className="game-cut-sm pointer-events-auto fixed bottom-5 right-5 z-30 inline-flex items-center gap-2 bg-amber-500 px-4 py-2.5 font-mono text-xs font-extrabold uppercase text-stone-950 shadow-2xl hover:bg-amber-400"
-      >
-        <Laptop className="h-4 w-4" /> Abrir Notebook del Juez [TAB]
-      </button>
-    );
+    return null;
   }
 
   return (
-    <div className="game-cut pointer-events-auto fixed bottom-4 right-4 z-30 flex max-h-[82vh] w-[440px] max-w-[94vw] flex-col overflow-hidden border border-amber-500/45 bg-[#09080F]/95 shadow-[0_24px_80px_rgba(0,0,0,0.9)] backdrop-blur-md">
+    <div className="game-cut pointer-events-auto fixed bottom-20 right-4 z-30 flex max-h-[76vh] w-[470px] max-w-[94vw] flex-col overflow-hidden border border-amber-500/45 bg-[#09080F]/96 shadow-[0_24px_80px_rgba(0,0,0,0.92)] backdrop-blur-md">
       {/* Barra superior Notebook */}
       <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-amber-500/15 via-[#12101B] to-transparent px-4 py-3">
         <div className="flex items-center gap-2.5">
           <Laptop className="h-4 w-4 text-amber-400" />
           <div>
             <div className="font-game text-lg font-extrabold uppercase leading-none text-white">
-              NOTEBOOK · COMISIÓN EVALUADORA
+              NOTEBOOK PRIVADO · COMISIÓN IA
             </div>
             <div className="mt-0.5 font-mono text-[10px] uppercase text-amber-300/85">
               Lámina #{laminaActualNum} ·{" "}
@@ -118,14 +177,169 @@ export function NotebookJuezPvp({
           onClick={onToggleAbierto}
           className="hud-glass game-cut-sm inline-flex items-center gap-1 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-stone-300 hover:border-amber-400 hover:text-amber-200"
         >
-          OCULTAR <span className="hud-keycap">TAB</span>
+          CERRAR <span className="hud-keycap">E</span>
         </button>
+      </div>
+
+      {/* Pestañas del Notebook Privado */}
+      <div className="grid grid-cols-4 border-b border-white/10 bg-black/50 font-mono text-[9px] font-extrabold uppercase">
+        {(
+          [
+            { id: "ia", label: "IA EN VIVO", icono: Sparkles },
+            { id: "laminas", label: `LÁMINAS (${laminasConsultables.length})`, icono: FileText },
+            { id: "notas", label: `NOTAS (${notasPersonales.length})`, icono: NotebookPen },
+            { id: "evaluar", label: "EVALUAR", icono: ClipboardList }
+          ] as const
+        ).map((item) => {
+          const Icono = item.icono;
+          const activa = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              className={`flex items-center justify-center gap-1 py-2.5 transition ${
+                activa
+                  ? "border-b-2 border-amber-400 bg-amber-500/15 text-amber-300"
+                  : "text-stone-400 hover:text-white"
+              }`}
+            >
+              <Icono className="h-3 w-3" />
+              <span className="truncate">{item.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Cuerpo scrollable */}
       <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
-        {/* FASE 1: EXPOSICIÓN EN CURSO */}
-        {estadoPvp.fasePvp === "exposicion" && (() => {
+        {/* ==================== PESTAÑA 2: CONSULTA DE DIAPOSITIVAS ANTERIORES ==================== */}
+        {tab === "laminas" && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] font-bold uppercase text-cyan-300">
+                CONSULTA PRIVADA DE LÁMINAS VISTAS
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={indiceLaminaConsulta <= 0}
+                  onClick={() => setIndiceLaminaConsulta((i) => Math.max(0, i - 1))}
+                  className="border border-white/15 bg-black/60 p-1 text-stone-300 hover:border-amber-400 disabled:opacity-35"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <span className="font-mono text-[10px] font-bold text-white">
+                  {laminasConsultables.length > 0
+                    ? `${Math.min(indiceLaminaConsulta + 1, laminasConsultables.length)} / ${laminasConsultables.length}`
+                    : "0 / 0"}
+                </span>
+                <button
+                  type="button"
+                  disabled={indiceLaminaConsulta >= laminasConsultables.length - 1}
+                  onClick={() =>
+                    setIndiceLaminaConsulta((i) =>
+                      Math.min(Math.max(0, laminasConsultables.length - 1), i + 1)
+                    )
+                  }
+                  className="border border-white/15 bg-black/60 p-1 text-stone-300 hover:border-amber-400 disabled:opacity-35"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {laminaConsultada ? (
+              <>
+                <div className="overflow-hidden border border-white/15 bg-black">
+                  <img
+                    src={laminaConsultada.imagenDataUrl}
+                    alt={`Lámina ${laminaConsultada.numero}`}
+                    className="aspect-video w-full object-contain"
+                  />
+                </div>
+                <div className="rounded-xl border border-stone-800 bg-black/50 p-3">
+                  <div className="font-mono text-[9px] font-bold uppercase text-amber-400">
+                    TEXTO EXTRAÍDO · LÁMINA #{laminaConsultada.numero}
+                  </div>
+                  <p className="mt-1 max-h-28 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed text-stone-300">
+                    {laminaConsultada.texto || "Sin texto extraído en esta lámina."}
+                  </p>
+                </div>
+              </>
+            ) : (
+              <div className="rounded-xl border border-stone-800 bg-black/30 p-6 text-center text-[11px] text-stone-500">
+                Aún no hay diapositivas cargadas para consultar.
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== PESTAÑA 3: OBSERVACIONES PERSONALES DEL JUEZ ==================== */}
+        {tab === "notas" && (
+          <div className="space-y-3">
+            <div className="font-mono text-[10px] font-bold uppercase text-amber-400">
+              OBSERVACIONES PERSONALES (PRIVADAS)
+            </div>
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={borradorNota}
+                onChange={(e) => setBorradorNota(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    agregarNotaPersonal();
+                  }
+                }}
+                placeholder={`Anotar observación sobre Lámina #${laminaActualNum}...`}
+                className="flex-1 border border-white/15 bg-black/70 px-3 py-2 text-xs text-white placeholder-stone-500 focus:border-amber-400 focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={!borradorNota.trim()}
+                onClick={agregarNotaPersonal}
+                className="game-cut-sm inline-flex items-center gap-1 bg-amber-500 px-3 py-2 font-mono text-[10px] font-extrabold uppercase text-stone-950 hover:bg-amber-400 disabled:opacity-40"
+              >
+                <Plus className="h-3.5 w-3.5" /> ANOTAR
+              </button>
+            </div>
+
+            {notasPersonales.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-stone-800 bg-black/30 p-6 text-center text-[11px] text-stone-500">
+                Anota aquí detalles técnicos, dudas o contradicciones para tu turno de preguntas.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {notasPersonales.map((n) => (
+                  <div
+                    key={n.id}
+                    className="flex items-start justify-between gap-2 rounded-xl border border-white/10 bg-black/55 p-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-mono text-[9px] font-bold uppercase text-amber-300">
+                        LÁMINA #{n.lamina} · {n.hora}
+                      </div>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-stone-200">{n.texto}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setNotasPersonales((prev) => prev.filter((item) => item.id !== n.id))
+                      }
+                      className="p-1 text-stone-500 hover:text-rose-400"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ==================== PESTAÑA 1: IA EN VIVO (TRANSCRIPCIÓN + CONTRADICCIONES + PREGUNTAS) ==================== */}
+        {tab === "ia" && (() => {
           const incoherenciasReportadas = Object.values(estadoPvp.participacion).flatMap((p) =>
             p.incoherencias.map((detalle) => ({
               titulo: "Contradicción detectada en vivo",
@@ -157,6 +371,29 @@ export function NotebookJuezPvp({
                 )}
                 Analizar
               </button>
+            </div>
+
+            {/* Transcripción en tiempo real */}
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                <Radio className="h-3 w-3 animate-pulse" /> Transcripción en tiempo real
+              </div>
+              <div className="max-h-28 space-y-1.5 overflow-y-auto rounded-xl border border-emerald-500/25 bg-black/50 p-2.5">
+                {fragmentosEnVivo.length > 0 ? (
+                  fragmentosEnVivo.slice(-6).map((f) => (
+                    <div key={f.key} className="text-[11px] leading-snug text-stone-200">
+                      <span className="font-mono text-[9px] font-bold uppercase text-emerald-300">
+                        {f.autor}:{" "}
+                      </span>
+                      {f.texto}
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-[11px] text-stone-500">
+                    Escuchando explicación de los expositores en vivo…
+                  </div>
+                )}
+              </div>
             </div>
 
             {hayNpcsExpositores && (
@@ -227,8 +464,32 @@ export function NotebookJuezPvp({
           );
         })()}
 
+        {/* ==================== PESTAÑA 4: INTERROGACIÓN ANTI-SOPLO Y EVALUACIÓN ==================== */}
+        {tab === "evaluar" && estadoPvp.fasePvp === "exposicion" && (
+          <div className="space-y-3">
+            <div className="rounded-xl border border-cyan-500/35 bg-cyan-950/30 p-3">
+              <div className="font-mono text-[10px] font-bold uppercase text-cyan-300">
+                SOLICITAR TURNO DE INTERROGACIÓN ANTI-SOPLO
+              </div>
+              <p className="mt-1 text-[11px] text-stone-200">
+                Cuando termine la exposición (o cuando decidas iniciar las preguntas), podrás elegir
+                a un expositor específico con aislamiento de audio para evitar soplos.
+              </p>
+              {onFinalizarExposicionNpcs && (
+                <button
+                  type="button"
+                  onClick={onFinalizarExposicionNpcs}
+                  className="game-cut-sm mt-2.5 inline-flex items-center gap-1.5 bg-amber-500 px-4 py-2 font-mono text-[10px] font-extrabold uppercase text-stone-950 hover:bg-amber-400"
+                >
+                  PASAR A SELECCIÓN DE EXPOSITOR →
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* FASE 2: SELECCIÓN DEL EXPOSITOR */}
-        {estadoPvp.fasePvp === "seleccion_expositor" && (
+        {tab === "evaluar" && estadoPvp.fasePvp === "seleccion_expositor" && (
           <>
             <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3">
               <div className="font-mono text-[10px] font-bold uppercase text-amber-300">
@@ -312,7 +573,7 @@ export function NotebookJuezPvp({
         )}
 
         {/* FASE 3: INTERROGACIÓN INDIVIDUAL FOCALIZADA */}
-        {estadoPvp.fasePvp === "interrogacion" && interrogacion && (
+        {tab === "evaluar" && estadoPvp.fasePvp === "interrogacion" && interrogacion && (
           <>
             <div className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-950/50 px-3 py-2 text-[11px] font-semibold text-rose-200">
               <Lock className="h-4 w-4 shrink-0 text-rose-400" />

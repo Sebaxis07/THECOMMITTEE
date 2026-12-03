@@ -54,6 +54,61 @@
       ],
       "bloqueadosIds": [],
       "creadoEn": "2026-12-02T23:51:29.069Z"
+    },
+    {
+      "id": "24625892-277f-4f1a-a310-973c01e13487",
+      "correo": "",
+      "alias": "Sebita",
+      "tag4": "2024",
+      "codigoId": "Sebita#2024",
+      "passwordSalt": "e17688a773f7f7b3219639fc24508a41",
+      "passwordHash": "8e2003f691cb18781f190dd2cbd47211b407166a4db7841dd9fd450fdf41f3cd",
+      "amigosIds": [
+        "bda10359-2dd6-4046-bc97-c5bfece1d05e",
+        "ff1d4ced-407b-48e8-b199-9794332f5988"
+      ],
+      "bloqueadosIds": [],
+      "creadoEn": "2026-12-03T01:01:49.876Z"
+    },
+    {
+      "id": "bda10359-2dd6-4046-bc97-c5bfece1d05e",
+      "correo": "",
+      "alias": "Lunitaowo0",
+      "tag4": "4077",
+      "codigoId": "Lunitaowo0#4077",
+      "passwordSalt": "c45b2a7ec3ec6ae6dc45c3cb34a63458",
+      "passwordHash": "3c7409d012dd933910fea30ff2dbf39ccb1f98b7d0560c3d927f137293c17cd8",
+      "amigosIds": [
+        "24625892-277f-4f1a-a310-973c01e13487"
+      ],
+      "bloqueadosIds": [],
+      "creadoEn": "2026-12-03T01:03:18.333Z"
+    },
+    {
+      "id": "ff1d4ced-407b-48e8-b199-9794332f5988",
+      "correo": "",
+      "alias": "lunitaowo0",
+      "tag4": "1341",
+      "codigoId": "lunitaowo0#1341",
+      "passwordSalt": "857f1a6487d8e8ce969493b9f99fe0f0",
+      "passwordHash": "9eb260fb31184964b6933f9047e748ed091a81ce3340495fa22baeaf66ff5331",
+      "amigosIds": [
+        "24625892-277f-4f1a-a310-973c01e13487"
+      ],
+      "bloqueadosIds": [],
+      "creadoEn": "2026-12-03T01:31:13.450Z"
+    },
+    {
+      "id": "2c3d52a9-103e-4c79-a626-071316fd2dc9",
+      "correo": "",
+      "alias": "CRIS",
+      "tag4": "5429",
+      "codigoId": "CRIS#5429",
+      "passwordSalt": "281a295691d175cfb1d2f9eae6d5b6af",
+      "passwordHash": "d39aed438bf64daef2b69f33ea06632bb5f88278aca38f0f87507123763efdba",
+      "amigosIds": [],
+      "bloqueadosIds": [],
+      "creadoEn": "2026-12-03T02:48:41.097Z"
     }
   ],
   "solicitudes": [],
@@ -68,6 +123,17 @@
       "salaId": "8UE7N8",
       "salaNombre": "Defensa Pensión Señora Miriam",
       "creadaEn": "2026-12-02T23:52:21.968Z"
+    },
+    {
+      "id": "4d42af67-0a7b-4f98-9e5a-532ef784aec6",
+      "tipo": "invitacion_sala",
+      "deUsuarioId": "24625892-277f-4f1a-a310-973c01e13487",
+      "deCodigoId": "Sebita#2024",
+      "deAlias": "Sebita",
+      "paraUsuarioId": "ff1d4ced-407b-48e8-b199-9794332f5988",
+      "salaId": "F471CD",
+      "salaNombre": "Defensa Pensión Señora Miriam",
+      "creadaEn": "2026-12-03T01:53:30.305Z"
     }
   ]
 }

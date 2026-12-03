@@ -6,28 +6,47 @@ import { actualizarAnimacionAvatar, construirAvatar3D } from "./avatar3dBuilder"
 import { construirDecoracionMenu3D } from "./escenaMenuDecoracionBuilder";
 
 export type ModoCamaraMenu3D = "portada" | "menu" | "avatar" | "lobby";
+export type EnfoqueCamaraAvatar = "cuerpo" | "rostro" | "espalda";
 
 interface Props {
   modo: ModoCamaraMenu3D;
   miAvatar: ConfigAvatar;
   jugadoresLobby: JugadorSala[];
   portadorLaserId: string | null;
+  enfoqueAvatar?: EnfoqueCamaraAvatar;
+  saludoTrigger?: number;
 }
 
 /**
  * Escena 3D viva a 60 FPS detrás de Bienvenida, Menú Principal y Lobby.
  * Permite paneo cinematográfico, zoom directo a tu avatar al editarlo
- * y formación de escuadrón 3D con todos los jugadores en el Lobby.
+ * (Cuerpo / Rostro / Espalda + saludo interactivo) y formación de escuadrón 3D en Lobby.
  */
 export function EscenaMenu3D({
   modo,
   miAvatar,
   jugadoresLobby,
-  portadorLaserId
+  portadorLaserId,
+  enfoqueAvatar = "cuerpo",
+  saludoTrigger = 0
 }: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
-  const estadoRef = useRef({ modo, miAvatar, jugadoresLobby, portadorLaserId });
-  estadoRef.current = { modo, miAvatar, jugadoresLobby, portadorLaserId };
+  const estadoRef = useRef({
+    modo,
+    miAvatar,
+    jugadoresLobby,
+    portadorLaserId,
+    enfoqueAvatar,
+    saludoTrigger
+  });
+  estadoRef.current = {
+    modo,
+    miAvatar,
+    jugadoresLobby,
+    portadorLaserId,
+    enfoqueAvatar,
+    saludoTrigger
+  };
 
   const escenaRef = useRef<THREE.Scene | null>(null);
   const grupoAvataresRef = useRef<THREE.Group | null>(null);
@@ -178,6 +197,10 @@ export function EscenaMenu3D({
     const currentLook = new THREE.Vector3(0.4, 1.25, 0);
     const clock = new THREE.Clock();
     let prevT = 0;
+    let prevEnfoque: EnfoqueCamaraAvatar = estadoRef.current.enfoqueAvatar;
+    let prevSaludoTrigger = estadoRef.current.saludoTrigger;
+    let saludoHastaT = 0;
+    let rotObjetivoSnap: number | null = null;
     let rafId = 0;
 
     const animar = () => {
@@ -185,7 +208,21 @@ export function EscenaMenu3D({
       const t = clock.getElapsedTime();
       const dt = Math.min(0.05, Math.max(0.001, t - prevT));
       prevT = t;
-      const { modo: m } = estadoRef.current;
+      const { modo: m, enfoqueAvatar: enf, saludoTrigger: st } = estadoRef.current;
+
+      if (st !== prevSaludoTrigger) {
+        prevSaludoTrigger = st;
+        saludoHastaT = t + 2.2;
+      }
+      if (enf !== prevEnfoque) {
+        prevEnfoque = enf;
+        if (enf === "espalda") rotObjetivoSnap = Math.PI + 0.18;
+        else if (enf === "rostro") rotObjetivoSnap = 0.08;
+        else rotObjetivoSnap = 0.22;
+      }
+      if (arrastrando) {
+        rotObjetivoSnap = null;
+      }
 
       polvo.rotation.y = t * 0.02;
       polvo.position.y = Math.sin(t * 0.4) * 0.12;
@@ -206,9 +243,16 @@ export function EscenaMenu3D({
         conoLuz.position.set(1.15, 2.6, 0);
         conoLuz.visible = true;
       } else if (m === "avatar") {
-        // Zoom cinematográfico directo al personaje bien iluminado
-        targetPos.set(0.55, 1.48, 2.55);
-        targetLook.set(0.72, 1.32, 0);
+        if (enf === "rostro") {
+          targetPos.set(0.68, 1.63, 1.72);
+          targetLook.set(0.92, 1.56, 0);
+        } else if (enf === "espalda") {
+          targetPos.set(0.34, 1.44, 2.95);
+          targetLook.set(0.62, 1.15, 0);
+        } else {
+          targetPos.set(0.32, 1.45, 3.08);
+          targetLook.set(0.6, 1.1, 0);
+        }
         focoTarget.position.set(1.15, 1.35, 0);
         focoPrincipal.position.set(1.15, 4.8, 1.8);
         conoLuz.position.set(1.15, 2.6, 0);
@@ -222,25 +266,49 @@ export function EscenaMenu3D({
         conoLuz.visible = false;
       }
 
-      camera.position.lerp(targetPos, 0.06);
-      currentLook.lerp(targetLook, 0.06);
+      camera.position.lerp(targetPos, 0.075);
+      currentLook.lerp(targetLook, 0.075);
       camera.lookAt(currentLook);
 
-      // Rotación suave de tu avatar en modo portada/menu/avatar + animación viva (respiración, pose, mirada)
+      // Rotación suave de tu avatar en modo portada/menu/avatar + animación viva
       if (m !== "lobby" && grupoAvatares.children[0]) {
-        if (!arrastrando) rotUsuario += m === "avatar" ? 0.004 : 0.003;
+        if (m === "avatar" && rotObjetivoSnap !== null) {
+          rotUsuario += (rotObjetivoSnap - rotUsuario) * 0.1;
+          if (Math.abs(rotObjetivoSnap - rotUsuario) < 0.01) {
+            rotObjetivoSnap = null;
+          }
+        } else if (!arrastrando) {
+          rotUsuario += m === "avatar" ? 0.0022 : 0.003;
+        }
         grupoAvatares.children[0].rotation.y = rotUsuario;
       }
+      const saludando = m === "avatar" && t < saludoHastaT;
       grupoAvatares.children.forEach((slot, idx) => {
         const av = slot.children[0];
         if (av instanceof THREE.Group) {
+          const esMioSaludando = idx === 0 && saludando;
           actualizarAnimacionAvatar(av, {
             t,
             dt,
             caminando: false,
-            enEmote: false,
+            enEmote: esMioSaludando,
             faseOffset: idx * 1.35
           });
+          if (esMioSaludando) {
+            const brazoDer = av.userData?.brazoDer as THREE.Group | undefined;
+            const codoDer = av.userData?.codoDer as THREE.Group | undefined;
+            const cabeza = av.userData?.cabeza as THREE.Group | undefined;
+            if (brazoDer) {
+              brazoDer.rotation.x = -2.45;
+              brazoDer.rotation.z = -0.35 + Math.sin(t * 14) * 0.32;
+            }
+            if (codoDer) {
+              codoDer.rotation.x = -0.55;
+            }
+            if (cabeza) {
+              cabeza.rotation.z = Math.sin(t * 7) * 0.08;
+            }
+          }
         }
       });
 

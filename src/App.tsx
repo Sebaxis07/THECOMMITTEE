@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { HudDefensa, type AlertaEnVivo } from "./components/HudDefensa";
+import { HudJurado } from "./components/HudJurado";
+import { HudPitch } from "./components/HudPitch";
 import { LobbySala } from "./components/LobbySala";
 import { MenuPartidas } from "./components/MenuPartidas";
+import { MenuPausaModal } from "./components/MenuPausaModal";
+import { PitchReportModal } from "./components/PitchReportModal";
 import {
   NotebookJuezPvp,
-  PanelInterrogacionExpositorPvp
+  PanelInterrogacionExpositorPvp,
+  type TabNotebookJuez
 } from "./components/NotebookJuezPvp";
 import { PanelAmigos } from "./components/PanelAmigos";
 import { PanelAvatar } from "./components/PanelAvatar";
@@ -41,6 +46,15 @@ import {
   listarBoletasGuardadas,
   type BoletaGuardada
 } from "./lib/boletasStorage";
+import {
+  cargarEstadoMisiones,
+  reclamarMision,
+  reclamarTodasLasMisiones,
+  registrarEventoMision,
+  type EstadoMisionesJugador,
+  type MisionActiva,
+  type TipoEventoMision
+} from "./lib/misionesSistema";
 import {
   estimarComprensionLocal,
   type EstadoReaccionDocente,
@@ -110,6 +124,18 @@ import {
   inferirTituloLamina
 } from "./lib/tiemposDefensa";
 import {
+  actualizarMetricasPublicoPitch,
+  calcularPitchReport,
+  cantidadEspectadoresPorDensidad,
+  DIALOGO_PRESENTADOR_PITCH,
+  elegirEventoDinamicoPitch,
+  ESPECIALISTAS_PITCH,
+  type EventoDinamicoPitch,
+  type MetricasPublicoPitch,
+  type PuntoCurvaAtencion,
+  type TipoEventoDinamicoPitch
+} from "./lib/pitchLogica";
+import {
   calcularMetricasParticipacion,
   elegirExpositorParaBotIA
 } from "./lib/pvpLogica";
@@ -132,6 +158,7 @@ import {
   actualizarAvatarSala,
   agregarNpcSala,
   asignarLaserSala,
+  asignarRolJugadorSala,
   cambiarEtapaSala,
   cambiarListoSala,
   cambiarVisibilidadSala,
@@ -156,11 +183,12 @@ import {
   generarIntervencionNpc,
   responderComoNpcExpositor
 } from "./lib/npcSimulador";
-import type {
-  EventoSandboxRed,
-  SalaDefensa,
-  TipoEmoteSandbox,
-  TipoObjetoSandbox
+import {
+  resolverReglasSala,
+  type EventoSandboxRed,
+  type SalaDefensa,
+  type TipoEmoteSandbox,
+  type TipoObjetoSandbox
 } from "./lib/salasTipos";
 import { ControladorVozEquipo } from "./lib/vozEquipoWebRtc";
 import { ControladorMicrofono, detenerVoz, hablarComoProfesor } from "./lib/vozNavegador";
@@ -170,7 +198,12 @@ import {
   type FaseSecreto3D,
   type ModoCamara3D
 } from "./scene/Auditorio3D";
-import { EscenaMenu3D, type ModoCamaraMenu3D } from "./scene/EscenaMenu3D";
+import { AuditorioPitch3D } from "./scene/AuditorioPitch3D";
+import {
+  EscenaMenu3D,
+  type EnfoqueCamaraAvatar,
+  type ModoCamaraMenu3D
+} from "./scene/EscenaMenu3D";
 
 const USO_INICIAL: UsoPresupuesto = {
   promptTokens: 0,
@@ -224,14 +257,18 @@ export default function App() {
   const [monitorAutomatico, setMonitorAutomatico] = useState(true);
   const [uso, setUso] = useState<UsoPresupuesto>(USO_INICIAL);
 
-  // Controles personalizables + modal global
+  // Controles personalizables + modal global + menú de pausa [ESC]
   const [controles, setControles] = useState<ConfigControles>(() => cargarControles());
   const [modalControlesAbierto, setModalControlesAbierto] = useState(false);
+  const [menuPausaAbierto, setMenuPausaAbierto] = useState(false);
+  const prevPointerLockRef = useRef(false);
 
   // Avatar personalizable + modal desde Lobby + cámara zoom en menú
   const [avatar, setAvatar] = useState<ConfigAvatar>(() => cargarAvatar());
   const [modalAvatarAbierto, setModalAvatarAbierto] = useState(false);
   const [enEditorAvatarMenu, setEnEditorAvatarMenu] = useState(false);
+  const [enfoqueAvatarMenu, setEnfoqueAvatarMenu] = useState<EnfoqueCamaraAvatar>("cuerpo");
+  const [saludoAvatarTrigger, setSaludoAvatarTrigger] = useState(0);
 
   const handleCambiarControles = useCallback((nuevo: ConfigControles) => {
     setControles(guardarControles(nuevo));
@@ -273,8 +310,9 @@ export default function App() {
   const [reaccionGolpeToast, setReaccionGolpeToast] = useState<string | null>(null);
   const sandboxSeqRef = useRef(0);
 
-  // Estado UI específico de Defensa PvP (Notebook del Juez + revelación de rol)
-  const [notebookAbierto, setNotebookAbierto] = useState(true);
+  // Estado UI específico de Defensa PvP / Jurado (Notebook del Juez + revelación de rol)
+  const [notebookAbierto, setNotebookAbierto] = useState(false);
+  const [notebookTab, setNotebookTab] = useState<TabNotebookJuez>("ia");
   const [revelacionRolPvp, setRevelacionRolPvp] = useState<{
     rol: "expositor" | "juez";
     puesto?: number;
@@ -346,7 +384,54 @@ export default function App() {
   );
   const [boletaAbiertaId, setBoletaAbiertaId] = useState<string | null>(null);
   const [boletaSesionId, setBoletaSesionId] = useState<string | null>(null);
+  const [estadoMisiones, setEstadoMisiones] = useState<EstadoMisionesJugador>(() =>
+    cargarEstadoMisiones(localStorage.getItem("defensa3d_nombre_jugador"))
+  );
+  const [toastMision, setToastMision] = useState<MisionActiva | null>(null);
+  const toastMisionTimerRef = useRef<number | null>(null);
+
+  // Estado específico de THE COMMITTEE — MODO PITCH
+  const [pitchEnBackstage, setPitchEnBackstage] = useState(true);
+  const [pitchAplaudiendo, setPitchAplaudiendo] = useState(false);
+  const [metricasPitch, setMetricasPitch] = useState<MetricasPublicoPitch>({
+    atencion: 78,
+    comprension: 74,
+    interes: 76,
+    estadoAnimo: "curioso",
+    mensajeEstado: "El público espera el inicio de tu Pitch."
+  });
+  const [curvaAtencionPitch, setCurvaAtencionPitch] = useState<PuntoCurvaAtencion[]>([
+    { segundo: 0, atencion: 78, interes: 76 }
+  ]);
+  const [eventoPitchActivo, setEventoPitchActivo] = useState<EventoDinamicoPitch | null>(null);
+  const [eventosPitchOcurridos, setEventosPitchOcurridos] = useState<TipoEventoDinamicoPitch[]>([]);
+  const pitchAnuncioDisparadoRef = useRef(false);
   const [errorApi, setErrorApi] = useState<string | null>(null);
+
+  const usuarioMisionesKey = usuarioSocial?.codigoId || nombreJugador || "INVITADO";
+  useEffect(() => {
+    setEstadoMisiones(cargarEstadoMisiones(usuarioMisionesKey));
+  }, [usuarioMisionesKey]);
+
+  const registrarProgresoMision = useCallback(
+    (evento: TipoEventoMision, cantidad = 1) => {
+      setEstadoMisiones((prev) => {
+        const { estadoActualizado, recienCompletadas } = registrarEventoMision(
+          prev,
+          evento,
+          cantidad
+        );
+        if (recienCompletadas.length > 0) {
+          setToastMision(recienCompletadas[0]);
+          reproducirNotificacionSala(false);
+          if (toastMisionTimerRef.current) window.clearTimeout(toastMisionTimerRef.current);
+          toastMisionTimerRef.current = window.setTimeout(() => setToastMision(null), 4200);
+        }
+        return estadoActualizado;
+      });
+    },
+    []
+  );
 
   const faseRef = useRef(fase);
   faseRef.current = fase;
@@ -787,11 +872,16 @@ export default function App() {
   }, []);
 
   const modoJuego = sala?.modoJuego ?? "practica";
+  const reglasSala = useMemo(
+    () => resolverReglasSala(modoJuego, sala?.configPersonalizada),
+    [modoJuego, sala?.configPersonalizada]
+  );
+  const tieneComisionHumana = modoJuego === "pvp" || Boolean(sala?.estadoPvp);
   const miJugadorSala = useMemo(
     () => sala?.jugadores.find((j) => j.id === jugadorId) ?? null,
     [sala?.jugadores, jugadorId]
   );
-  const miRolPvp = modoJuego === "pvp" ? (miJugadorSala?.rolPvp ?? "expositor") : "expositor";
+  const miRolPvp = tieneComisionHumana ? (miJugadorSala?.rolPvp ?? "expositor") : "expositor";
   const miPuestoJuezPvp = miJugadorSala?.puestoComision;
   const puestosOcupadosHumanos = useMemo(
     () =>
@@ -867,26 +957,133 @@ export default function App() {
     laminaIdx
   ]);
 
-  // Tecla TAB para abrir/minimizar el Notebook del Juez Humano en PvP
+  // Al salir de Pointer Lock con [ESC] en sala de espera o partida, abrir automáticamente el Menú de Pausa
+  // (el navegador libera el cursor solo y se evita tener que pulsar ESC dos veces)
   useEffect(() => {
-    if (modoJuego !== "pvp" || miRolPvp !== "juez" || fase !== "exposicion") return;
-    const onTab = (e: KeyboardEvent) => {
-      if (e.code === "Tab") {
+    const estabaBloqueado = prevPointerLockRef.current;
+    prevPointerLockRef.current = pointerLockActivo;
+    if (
+      estabaBloqueado &&
+      !pointerLockActivo &&
+      (fase === "lobby" || fase === "exposicion" || fase === "preguntas") &&
+      !modalControlesAbierto &&
+      !modalAvatarAbierto &&
+      !modalPinAbierto &&
+      !notebookAbierto &&
+      !ruedaAbierta &&
+      !ruedaEmotesAbierta &&
+      faseSecreto !== "historia"
+    ) {
+      setMenuPausaAbierto(true);
+    }
+  }, [
+    pointerLockActivo,
+    fase,
+    modalControlesAbierto,
+    modalAvatarAbierto,
+    modalPinAbierto,
+    notebookAbierto,
+    ruedaAbierta,
+    ruedaEmotesAbierta,
+    faseSecreto
+  ]);
+
+  // Menú de Pausa in-game con tecla [ESC] en todos los modos (incluyendo Sala de Espera)
+  useEffect(() => {
+    if (fase !== "lobby" && fase !== "exposicion" && fase !== "preguntas") {
+      setMenuPausaAbierto(false);
+      return;
+    }
+    const onKeyEsc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.repeat) return;
+      if (modalControlesAbierto) {
+        setModalControlesAbierto(false);
+        return;
+      }
+      if (modalAvatarAbierto) {
+        setModalAvatarAbierto(false);
+        return;
+      }
+      if (modalPinAbierto) {
+        setModalPinAbierto(false);
+        return;
+      }
+      if (notebookAbierto) {
+        setNotebookAbierto(false);
+        return;
+      }
+      if (ruedaAbierta) {
+        setRuedaAbierta(false);
+        return;
+      }
+      if (ruedaEmotesAbierta) {
+        setRuedaEmotesAbierta(false);
+        return;
+      }
+      e.preventDefault();
+      setMenuPausaAbierto((prev) => {
+        const next = !prev;
+        if (next && document.pointerLockElement) {
+          document.exitPointerLock();
+        }
+        return next;
+      });
+    };
+    window.addEventListener("keydown", onKeyEsc);
+    return () => window.removeEventListener("keydown", onKeyEsc);
+  }, [
+    fase,
+    modalControlesAbierto,
+    modalAvatarAbierto,
+    modalPinAbierto,
+    notebookAbierto,
+    ruedaAbierta,
+    ruedaEmotesAbierta
+  ]);
+
+  // Atajos exclusivos del Jurado: [E] Notebook privado · [Q] Solicitar turno pregunta · [TAB] Panel evaluación
+  useEffect(() => {
+    if (!tieneComisionHumana || miRolPvp !== "juez" || (fase !== "exposicion" && fase !== "preguntas")) {
+      return;
+    }
+    const onKeyJuez = (e: KeyboardEvent) => {
+      if (e.repeat) return;
+      const el = e.target as HTMLElement | null;
+      const tag = el?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        if (e.code === "Escape") {
+          setNotebookAbierto(false);
+        }
+        return;
+      }
+
+      if (e.code === "KeyE") {
+        e.preventDefault();
+        if (!notebookAbierto && document.pointerLockElement) document.exitPointerLock();
+        setNotebookAbierto((v) => !v);
+      } else if (e.code === "KeyQ") {
         e.preventDefault();
         if (document.pointerLockElement) document.exitPointerLock();
+        setNotebookTab("evaluar");
+        setNotebookAbierto(true);
+      } else if (e.code === "Tab") {
+        e.preventDefault();
+        if (!notebookAbierto && document.pointerLockElement) document.exitPointerLock();
+        setNotebookTab("evaluar");
         setNotebookAbierto((v) => !v);
       }
     };
-    window.addEventListener("keydown", onTab);
-    return () => window.removeEventListener("keydown", onTab);
-  }, [modoJuego, miRolPvp, fase]);
+    window.addEventListener("keydown", onKeyJuez);
+    return () => window.removeEventListener("keydown", onKeyJuez);
+  }, [tieneComisionHumana, miRolPvp, fase, notebookAbierto]);
 
   const dispararEmote = useCallback(
     (emote: TipoEmoteSandbox) => {
-      if (modoJuego !== "sandbox" && fase !== "lobby") return;
+      if (!reglasSala.permiteEmotes && fase !== "lobby") return;
       emoteSeqRef.current += 1;
       setEmoteLocalDisparado({ emote, _seq: emoteSeqRef.current });
       setRuedaEmotesAbierta(false);
+      registrarProgresoMision("usar_emote");
       if (sala?.id) {
         void enviarEventoSandbox(sala.id, {
           de: jugadorId,
@@ -897,13 +1094,14 @@ export default function App() {
         });
       }
     },
-    [modoJuego, fase, sala?.id, jugadorId, nombreJugador]
+    [reglasSala.permiteEmotes, fase, sala?.id, jugadorId, nombreJugador]
   );
 
-  // Ruedas radiales: B (objetos en Sandbox) y G (emotes en Sandbox o Lobby interactivo)
+  // Ruedas radiales: B (objetos Sandbox) y G (emotes 3D o Lobby interactivo)
   useEffect(() => {
-    const permiteEmotes = modoJuego === "sandbox" || fase === "lobby";
-    if (!permiteEmotes) {
+    const permiteEmotesAhora = reglasSala.permiteEmotes || fase === "lobby";
+    const permiteObjetosAhora = reglasSala.permiteObjetosSandbox;
+    if (!permiteEmotesAhora && !permiteObjetosAhora) {
       setRuedaAbierta(false);
       setRuedaEmotesAbierta(false);
       setObjetoEquipado("laser");
@@ -915,12 +1113,12 @@ export default function App() {
     const onDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "TEXTAREA" || tag === "INPUT") return;
-      if (modoJuego === "sandbox" && e.code === controles.teclas.ruedaObjetos && !e.repeat) {
+      if (permiteObjetosAhora && e.code === controles.teclas.ruedaObjetos && !e.repeat) {
         e.preventDefault();
         if (document.pointerLockElement) document.exitPointerLock();
         setRuedaEmotesAbierta(false);
         setRuedaAbierta(true);
-      } else if (e.code === controles.teclas.ruedaEmotes && !e.repeat) {
+      } else if (permiteEmotesAhora && e.code === controles.teclas.ruedaEmotes && !e.repeat) {
         e.preventDefault();
         if (document.pointerLockElement) document.exitPointerLock();
         setRuedaAbierta(false);
@@ -952,7 +1150,8 @@ export default function App() {
       window.removeEventListener("keyup", onUp);
     };
   }, [
-    modoJuego,
+    reglasSala.permiteEmotes,
+    reglasSala.permiteObjetosSandbox,
     fase,
     modalControlesAbierto,
     modalPinAbierto,
@@ -1360,6 +1559,10 @@ export default function App() {
           evaluacion: ev
         }
       ]);
+      registrarProgresoMision("responder_pregunta");
+      if (ev.nota >= 5.5) {
+        registrarProgresoMision("obtener_nota_alta");
+      }
       setProfesorHablando(true);
       hablarComoProfesor(ev.replicaBreve, profesor, silenciado, () => {
         setProfesorHablando(false);
@@ -1853,6 +2056,87 @@ export default function App() {
     </div>
   ) : null;
 
+  // Protocolo de inicio y motor de reacciones / eventos dinámicos del MODO PITCH
+  useEffect(() => {
+    if (modoJuego !== "pitch" || fase !== "exposicion") {
+      pitchAnuncioDisparadoRef.current = false;
+      return;
+    }
+    if (!pitchAnuncioDisparadoRef.current) {
+      pitchAnuncioDisparadoRef.current = true;
+      setPitchEnBackstage(true);
+      setPitchAplaudiendo(true);
+      setEventoPitchActivo(null);
+      setEventosPitchOcurridos([]);
+      setCurvaAtencionPitch([{ segundo: 0, atencion: 78, interes: 76 }]);
+      setMetricasPitch({
+        atencion: 78,
+        comprension: 74,
+        interes: 76,
+        estadoAnimo: "entusiasmado",
+        mensajeEstado: "El público aplaude tu ingreso al escenario."
+      });
+      hablarComoProfesor(DIALOGO_PRESENTADOR_PITCH, ESPECIALISTAS_PITCH[3], silenciado, () => {
+        setPitchAplaudiendo(false);
+      });
+    }
+  }, [modoJuego, fase, silenciado]);
+
+  useEffect(() => {
+    if (modoJuego !== "pitch" || fase !== "exposicion" || pitchEnBackstage) return;
+    const id = window.setInterval(() => {
+      const palabrasRec = `${transcripcionLamina} ${transcripcionParcial}`
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean).length;
+      setMetricasPitch((prev) => {
+        const sig = actualizarMetricasPublicoPitch(prev, {
+          palabrasRecientes: microfonoActivo ? Math.max(8, palabrasRec) : palabrasRec,
+          segundosEnLaminaActual: segundosLaminaActual,
+          eventoActivo: eventoPitchActivo?.tipo ?? null
+        });
+        setCurvaAtencionPitch((curva) => [
+          ...curva.slice(-40),
+          { segundo: segundos, atencion: sig.atencion, interes: sig.interes }
+        ]);
+        return sig;
+      });
+    }, 6000);
+    return () => window.clearInterval(id);
+  }, [
+    modoJuego,
+    fase,
+    pitchEnBackstage,
+    transcripcionLamina,
+    transcripcionParcial,
+    microfonoActivo,
+    segundosLaminaActual,
+    eventoPitchActivo?.tipo,
+    segundos
+  ]);
+
+  useEffect(() => {
+    if (
+      modoJuego !== "pitch" ||
+      fase !== "exposicion" ||
+      pitchEnBackstage ||
+      !(sala?.configPitch?.eventosDinamicos ?? true)
+    ) {
+      return;
+    }
+    const id = window.setInterval(() => {
+      if (eventoPitchActivo) return;
+      const ev = elegirEventoDinamicoPitch(eventosPitchOcurridos);
+      if (!ev) return;
+      setEventoPitchActivo(ev);
+      setEventosPitchOcurridos((prev) => [...prev, ev.tipo]);
+      window.setTimeout(() => {
+        setEventoPitchActivo((act) => (act?.tipo === ev.tipo ? null : act));
+      }, ev.duracionSeg * 1000);
+    }, 42000);
+    return () => window.clearInterval(id);
+  }, [modoJuego, fase, pitchEnBackstage, sala?.configPitch?.eventosDinamicos, eventoPitchActivo, eventosPitchOcurridos]);
+
   // Auto-guardado de boleta al finalizar la defensa y actualización cuando llega el análisis IA
   useEffect(() => {
     if (fase !== "resumen") return;
@@ -1889,6 +2173,15 @@ export default function App() {
     });
     setBoletaSesionId(boleta.id);
     setBoletasGuardadas(lista);
+
+    // Registrar progreso automático de misiones al completar defensa
+    registrarProgresoMision("completar_defensa");
+    if (resTemp.excesoSeg === 0) {
+      registrarProgresoMision("defensa_en_tiempo");
+    }
+    if ((sala?.jugadores.length ?? 1) >= 2) {
+      registrarProgresoMision("jugar_multijugador");
+    }
   }, [
     fase,
     boletaSesionId,
@@ -2021,6 +2314,8 @@ export default function App() {
           miAvatar={avatar}
           jugadoresLobby={sala?.jugadores ?? []}
           portadorLaserId={sala?.portadorLaserId ?? null}
+          enfoqueAvatar={enfoqueAvatarMenu}
+          saludoTrigger={saludoAvatarTrigger}
         />
 
         {fase === "bienvenida" && (
@@ -2059,6 +2354,15 @@ export default function App() {
               setBoletasGuardadas(eliminarBoletaGuardada(id));
               if (boletaAbiertaId === id) setBoletaAbiertaId(null);
             }}
+            estadoMisiones={estadoMisiones}
+            onReclamarMision={(misionId) => {
+              const { estadoActualizado } = reclamarMision(estadoMisiones, misionId);
+              setEstadoMisiones(estadoActualizado);
+            }}
+            onReclamarTodasMisiones={() => {
+              const { estadoActualizado } = reclamarTodasLasMisiones(estadoMisiones);
+              setEstadoMisiones(estadoActualizado);
+            }}
             modelo={modelo}
             onCambiarModelo={setModelo}
             apiKeyOpcional={apiKeyOpcional}
@@ -2072,12 +2376,23 @@ export default function App() {
             avatar={avatar}
             onCambiarAvatar={handleCambiarAvatar}
             onCambioSeccionCamara={setEnEditorAvatarMenu}
-            onCrearPartida={async (nombreSala, modoSeleccionado, visibilidadSeleccionada) => {
+            enfoqueAvatar={enfoqueAvatarMenu}
+            onCambiarEnfoqueAvatar={setEnfoqueAvatarMenu}
+            onProbarSaludoAvatar={() => setSaludoAvatarTrigger((n) => n + 1)}
+            onCrearPartida={async (
+              nombreSala,
+              modoSeleccionado,
+              visibilidadSeleccionada,
+              configPersonalizadaSeleccionada,
+              configPitchSeleccionada
+            ) => {
               const pres = presentacion ?? crearPresentacionDemo();
               if (!presentacion) setPresentacion(pres);
               const nueva = await crearSala({
                 nombreSala,
                 modoJuego: modoSeleccionado,
+                configPersonalizada: configPersonalizadaSeleccionada,
+                configPitch: configPitchSeleccionada,
                 visibilidad: visibilidadSeleccionada,
                 jugadorId,
                 jugadorNombre: nombreJugador,
@@ -2130,7 +2445,7 @@ export default function App() {
           />
         )}
 
-        {panelAmigosElemento}
+      {panelAmigosElemento}
 
         {boletaAbierta && (
           <ResumenDefensaModal
@@ -2158,9 +2473,36 @@ export default function App() {
       ? comisionActiva[turnoProfesorIdx % comisionActiva.length]
       : null;
 
+  const esModoPitchEnVivo = modoJuego === "pitch" && fase !== "lobby";
+
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#070B14]">
-      <Auditorio3D
+      {esModoPitchEnVivo ? (
+        <AuditorioPitch3D
+          laminaImagenUrl={laminaActual?.imagenDataUrl ?? null}
+          densidadPublico={sala?.configPitch?.densidadPublico ?? "media"}
+          enBackstage={pitchEnBackstage}
+          aplaudiendo={pitchAplaudiendo}
+          estadoAnimo={metricasPitch.estadoAnimo}
+          eventoDinamicoActivo={eventoPitchActivo?.tipo ?? null}
+          segundosRestantes={Math.max(
+            0,
+            (sala?.configPitch?.duracionObjetivoSeg ?? 300) - segundos
+          )}
+          excedido={segundos > (sala?.configPitch?.duracionObjetivoSeg ?? 300)}
+          controles={controles}
+          onEntrarAlEscenario={() => {
+            setPitchEnBackstage(false);
+            setPitchAplaudiendo(true);
+            setEtapaIntro("exposicion");
+            window.setTimeout(() => setPitchAplaudiendo(false), 3500);
+          }}
+          onCambiarLamina={(delta) => {
+            cambiarLaminaDelta(delta > 0 ? 1 : -1);
+          }}
+        />
+      ) : (
+        <Auditorio3D
         laminaImagenUrl={laminaActual?.imagenDataUrl ?? null}
         enLobby={fase === "lobby"}
         laminaEnsayoLobbyUrl={
@@ -2170,7 +2512,12 @@ export default function App() {
         }
         etapaIntro={etapaIntro}
         modoJuego={modoJuego}
+        permiteObjetosSandbox={reglasSala.permiteObjetosSandbox}
+        permiteEmotes={reglasSala.permiteEmotes}
+        permiteEasterEgg={reglasSala.permiteEasterEgg}
+        usaRolesComision={tieneComisionHumana}
         rolPvp={miRolPvp}
+        juezEnNotebook={tieneComisionHumana && miRolPvp === "juez" && notebookAbierto}
         puestoJuezPvp={miPuestoJuezPvp}
         puestosOcupadosHumanos={puestosOcupadosHumanos}
         faseSecreto={faseSecreto}
@@ -2198,8 +2545,13 @@ export default function App() {
           setLaminaEnsayoLobbyIdx((prev) => (prev + delta + total) % total);
         }}
         onEventoLobby={(tipo) => {
-          if (tipo === "bebida") reproducirSonidoBebida(silenciado);
-          else if (tipo === "canasta") reproducirCanastaBasquet(silenciado);
+          if (tipo === "bebida") {
+            reproducirSonidoBebida(silenciado);
+            registrarProgresoMision("sacar_bebida_lobby");
+          } else if (tipo === "canasta") {
+            reproducirCanastaBasquet(silenciado);
+            registrarProgresoMision("encestar_basquet");
+          }
         }}
         onCompletarTocarPuerta={handleCompletarTocarPuerta}
         onProgresoPuerta={({ cerca, progreso }) => {
@@ -2210,7 +2562,8 @@ export default function App() {
         onAbrirPinSecreto={() => setModalPinAbierto(true)}
         onLanzarObjetoSandbox={({ objeto, origen, velocidad }) => {
           reproducirLanzamiento(silenciado);
-          if (sala?.id && modoJuego === "sandbox") {
+          registrarProgresoMision("lanzar_objeto_sandbox");
+          if (sala?.id && reglasSala.permiteObjetosSandbox) {
             void enviarEventoSandbox(sala.id, {
               de: jugadorId,
               autorNombre: nombreJugador || "Expositor",
@@ -2259,6 +2612,7 @@ export default function App() {
           }
         }}
       />
+      )}
 
       {fase === "lobby" && sala && (
         <LobbySala
@@ -2307,6 +2661,15 @@ export default function App() {
             setErrorLobby(null);
             try {
               const act = await asignarLaserSala(sala.id, jugadorId, targetId);
+              setSala(act);
+            } catch (err) {
+              setErrorLobby(err instanceof Error ? err.message : String(err));
+            }
+          }}
+          onAsignarRol={async (targetId, nuevoRol) => {
+            setErrorLobby(null);
+            try {
+              const act = await asignarRolJugadorSala(sala.id, jugadorId, targetId, nuevoRol);
               setSala(act);
             } catch (err) {
               setErrorLobby(err instanceof Error ? err.message : String(err));
@@ -2365,7 +2728,74 @@ export default function App() {
         />
       )}
 
-      {(fase === "exposicion" || fase === "preguntas") && (
+      {(fase === "exposicion" || fase === "preguntas") &&
+        tieneComisionHumana &&
+        miRolPvp === "juez" && (
+          <HudJurado
+            puestoJuez={miPuestoJuezPvp ?? 0}
+            segundosTranscurridos={segundos}
+            duracionObjetivoSeg={reglasSala.duracionObjetivoSeg}
+            laminaActual={laminaIdx + 1}
+            totalLaminas={presentacionEfectiva.laminas.length}
+            notebookAbierto={notebookAbierto}
+            vozEquipoConectada={vozEquipoConectada}
+            vozEquipoMute={vozEquipoMute}
+            onToggleVoz={() => void handleToggleVozEquipo()}
+            onToggleNotebook={() => {
+              if (!notebookAbierto && document.pointerLockElement) document.exitPointerLock();
+              setNotebookAbierto((v) => !v);
+            }}
+            onSolicitarTurnoPregunta={() => {
+              if (document.pointerLockElement) document.exitPointerLock();
+              setNotebookTab("evaluar");
+              setNotebookAbierto(true);
+            }}
+            onAbrirPanelEvaluacion={() => {
+              if (document.pointerLockElement) document.exitPointerLock();
+              setNotebookTab("evaluar");
+              setNotebookAbierto((v) => !v);
+            }}
+            onSalir={() => void handleSalirDeSala()}
+          />
+        )}
+
+      {esModoPitchEnVivo && (fase === "exposicion" || fase === "preguntas") && (
+        <HudPitch
+          submodo={sala?.configPitch?.submodo ?? "startup"}
+          enBackstage={pitchEnBackstage}
+          segundosTranscurridos={segundos}
+          duracionObjetivoSeg={sala?.configPitch?.duracionObjetivoSeg ?? 300}
+          segundosEnLamina={segundosLaminaActual}
+          laminaActual={laminaIdx + 1}
+          totalLaminas={presentacionEfectiva.laminas.length}
+          totalEspectadores={cantidadEspectadoresPorDensidad(
+            sala?.configPitch?.densidadPublico ?? "media"
+          )}
+          metricas={metricasPitch}
+          eventoActivo={eventoPitchActivo}
+          microfonoActivo={microfonoActivo}
+          onToggleMicrofono={toggleMicrofono}
+          onCambiarLamina={(delta) => {
+            cambiarLaminaDelta(delta > 0 ? 1 : -1);
+          }}
+          onSalirAlEscenario={() => {
+            setPitchEnBackstage(false);
+            setPitchAplaudiendo(true);
+            setEtapaIntro("exposicion");
+            window.setTimeout(() => setPitchAplaudiendo(false), 3500);
+          }}
+          onTerminarPitch={() => {
+            detenerVoz();
+            if (document.pointerLockElement) document.exitPointerLock();
+            setFase("resumen");
+          }}
+          onSalir={() => void handleSalirDeSala()}
+        />
+      )}
+
+      {(fase === "exposicion" || fase === "preguntas") &&
+        !esModoPitchEnVivo &&
+        !(tieneComisionHumana && miRolPvp === "juez") && (
         <HudDefensa
           fase={fase}
           etapaIntro={etapaIntro}
@@ -2526,6 +2956,23 @@ export default function App() {
             cantidadPreguntas: historialPreguntas.length,
             promedioNotas: prom
           });
+        if (modoJuego === "pitch") {
+          const pitchReport = calcularPitchReport({
+            metricasFinales: metricasPitch,
+            curvaAtencion: curvaAtencionPitch,
+            resumenTemporal: resTemp,
+            historialPreguntas,
+            eventosSuperados: eventosPitchOcurridos.length
+          });
+          return (
+            <PitchReportModal
+              nombreSala={sala?.nombreSala || "Pitch THE COMMITTEE"}
+              report={pitchReport}
+              onReiniciar={() => void handleSalirDeSala()}
+            />
+          );
+        }
+
         const boletaActual = boletaSesionId
           ? boletasGuardadas.find((b) => b.id === boletaSesionId) ?? null
           : null;
@@ -2598,7 +3045,7 @@ export default function App() {
         <HistoriaImagenesInomitible onTerminar={handleTerminarHistoriaSecreta} />
       )}
 
-      {modoJuego === "sandbox" && (
+      {reglasSala.permiteObjetosSandbox && (
         <RuedaObjetosSandbox
           abierta={ruedaAbierta}
           seleccionado={objetoEquipado}
@@ -2607,7 +3054,7 @@ export default function App() {
         />
       )}
 
-      {(modoJuego === "sandbox" || fase === "lobby") && (
+      {(reglasSala.permiteEmotes || fase === "lobby") && (
         <RuedaEmotesSandbox
           abierta={ruedaEmotesAbierta}
           seleccionado={emoteSeleccionado}
@@ -2617,14 +3064,14 @@ export default function App() {
         />
       )}
 
-      {reaccionGolpeToast && modoJuego === "sandbox" && (
+      {reaccionGolpeToast && reglasSala.permiteObjetosSandbox && (
         <div className="pointer-events-none fixed left-1/2 top-20 z-40 -translate-x-1/2 rounded-xl border border-pink-500/50 bg-[#140B18]/92 px-4 py-2 text-xs font-bold text-pink-200 shadow-2xl backdrop-blur-md">
           💥 {reaccionGolpeToast}
         </div>
       )}
 
-      {/* REVELACIÓN ALEATORIA DE ROL (DEFENSA PVP) */}
-      {revelacionRolPvp && modoJuego === "pvp" && (
+      {/* REVELACIÓN DE ROL (PvP o Personalizada con Jurados) */}
+      {revelacionRolPvp && tieneComisionHumana && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm">
           <div className="game-cut border-2 border-amber-400 bg-[#0D0B14] px-10 py-8 text-center shadow-[0_0_90px_rgba(245,158,11,0.3)]">
             <div className="font-mono text-xs font-bold uppercase tracking-[0.26em] text-amber-400">
@@ -2642,14 +3089,21 @@ export default function App() {
         </div>
       )}
 
-      {/* NOTEBOOK INTELIGENTE DEL JUEZ HUMANO (DEFENSA PVP) */}
-      {modoJuego === "pvp" && miRolPvp === "juez" && sala?.estadoPvp && (
+      {/* NOTEBOOK INTELIGENTE DEL JUEZ HUMANO (PvP o Personalizada con Jurado) */}
+      {tieneComisionHumana &&
+        miRolPvp === "juez" &&
+        (fase === "exposicion" || fase === "preguntas") &&
+        sala?.estadoPvp && (
         <NotebookJuezPvp
           abierto={notebookAbierto}
           onToggleAbierto={() => setNotebookAbierto((v) => !v)}
+          tabActiva={notebookTab}
+          onCambiarTab={setNotebookTab}
           miJugadorId={jugadorId}
           miNombre={nombreJugador || "Juez"}
           laminaActualNum={laminaIdx + 1}
+          laminasDisponibles={presentacionEfectiva.laminas}
+          laminasVistasIndices={laminasVistas}
           estadoPvp={sala.estadoPvp}
           metricas={analisisParticipacionPvp.metricas}
           recomendacionIa={analisisParticipacionPvp.recomendacionTexto}
@@ -2744,8 +3198,8 @@ export default function App() {
         />
       )}
 
-      {/* PANEL DE INTERROGACIÓN INDIVIDUAL PARA EXPOSITORES (DEFENSA PVP) */}
-      {modoJuego === "pvp" && miRolPvp === "expositor" && sala?.estadoPvp && (
+      {/* PANEL DE INTERROGACIÓN INDIVIDUAL PARA EXPOSITORES */}
+      {tieneComisionHumana && miRolPvp === "expositor" && sala?.estadoPvp && (
         <PanelInterrogacionExpositorPvp
           miJugadorId={jugadorId}
           estadoPvp={sala.estadoPvp}
@@ -2760,7 +3214,72 @@ export default function App() {
         />
       )}
 
+      {/* MENÚ DE PAUSA IN-GAME [ESC] (Sala de Espera + Exposición + Preguntas) */}
+      {menuPausaAbierto &&
+        !modalControlesAbierto &&
+        (fase === "lobby" || fase === "exposicion" || fase === "preguntas") && (
+          <MenuPausaModal
+            nombreSala={sala?.nombreSala}
+            etiquetaModo={
+              modoJuego === "sandbox"
+                ? "SANDBOX"
+                : modoJuego === "pitch"
+                  ? "MODO PITCH"
+                  : modoJuego === "pvp"
+                    ? "DEFENSA PVP"
+                    : modoJuego === "personalizada"
+                      ? "PERSONALIZADA"
+                      : "DEFENSA DE TÍTULO"
+            }
+            tiempoTexto={
+              fase === "lobby"
+                ? "SALA DE ESPERA"
+                : `${String(Math.floor(segundos / 60)).padStart(2, "0")}:${String(segundos % 60).padStart(2, "0")}`
+            }
+            silenciado={silenciado}
+            microfonoActivo={microfonoActivo}
+            modoCamara={modoCamara}
+            puedeCambiarCamara={
+              fase !== "lobby" &&
+              !esModoPitchEnVivo &&
+              !(tieneComisionHumana && miRolPvp === "juez")
+            }
+            onReanudar={() => setMenuPausaAbierto(false)}
+            onAbrirControles={() => {
+              setModalControlesAbierto(true);
+            }}
+            onToggleSilenciado={() => {
+              if (!silenciado) detenerVoz();
+              setSilenciado((s) => !s);
+            }}
+            onToggleMicrofono={toggleMicrofono}
+            onCambiarCamara={() =>
+              setModoCamara((prev) => (prev === "primera_persona" ? "expositor" : "primera_persona"))
+            }
+            onSalirPartida={() => {
+              setMenuPausaAbierto(false);
+              void handleSalirDeSala();
+            }}
+          />
+        )}
+
       {panelAmigosElemento}
+
+      {toastMision && (
+        <div className="hud-animate-in pointer-events-none fixed left-1/2 top-5 z-50 -translate-x-1/2">
+          <div className="game-cut-sm flex items-center gap-3 border border-amber-400 bg-[#0B0A13]/95 px-5 py-2.5 shadow-[0_0_40px_rgba(245,158,11,0.35)] backdrop-blur-md">
+            <span className="bg-amber-500 px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase text-stone-950">
+              MISIÓN COMPLETADA
+            </span>
+            <span className="font-game text-xl font-extrabold uppercase text-white">
+              {toastMision.titulo}
+            </span>
+            <span className="font-mono text-xs font-extrabold text-amber-300">
+              +{toastMision.recompensaXp} XP
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

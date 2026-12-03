@@ -2,29 +2,40 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Award,
+  Camera,
   Clock,
   Cpu,
   FileUp,
   FolderOpen,
   Globe,
   GraduationCap,
+  Hand,
   Loader2,
   Lock,
   Maximize2,
   Minimize2,
   Play,
+  RotateCcw,
+  Shuffle,
   SlidersHorizontal,
   Smile,
   Sparkles,
   Star,
+  Target,
   X
 } from "lucide-react";
 import imgCreadorSebastian from "../img/creador-sebastian.jpg";
 import logoTheCommittee from "../img/logo-the-committee.png";
 import imgTarjetaPvp from "../img/tarjetasmodos/Defensa PVP_ Expositores contra Comisión.png";
 import imgTarjetaPrincipal from "../img/tarjetasmodos/modoprincipal.png";
+import imgTarjetaPitch from "../img/tarjetasmodos/pitch.png";
 import imgTarjetaSandbox from "../img/tarjetasmodos/sandbox.png";
-import type { ConfigAvatar } from "../lib/avatarConfig";
+import {
+  AVATAR_DEFECTO,
+  generarAvatarAleatorio,
+  type ConfigAvatar
+} from "../lib/avatarConfig";
+import type { EnfoqueCamaraAvatar } from "../scene/EscenaMenu3D";
 import type { BoletaGuardada } from "../lib/boletasStorage";
 import type { ConfigControles } from "../lib/controlesConfig";
 import {
@@ -37,19 +48,38 @@ import {
   type PresentacionCargada
 } from "../lib/pdfLector";
 import type { ProyectoGuardado } from "../lib/proyectosStorage";
+import {
+  calcularNivelDesdeXp,
+  contarMisionesReclamables,
+  type EstadoMisionesJugador
+} from "../lib/misionesSistema";
 import { listarSalas } from "../lib/salasCliente";
-import type { ModoJuegoSala, ResumenSalaLista, VisibilidadSala } from "../lib/salasTipos";
+import {
+  CONFIG_PERSONALIZADA_DEFECTO,
+  CONFIG_PITCH_DEFECTO,
+  type ConfigPersonalizadaSala,
+  type ConfigPitchSala,
+  type DensidadPublicoPitch,
+  type ModoJuegoSala,
+  type ModoRolesPersonalizada,
+  type ResumenSalaLista,
+  type SubmodoPitch,
+  type VisibilidadSala
+} from "../lib/salasTipos";
 import { reproducirClickMenu, reproducirHoverMenu } from "../lib/sonidosEfectos";
 import { BuscadorPartidasPublicas } from "./BuscadorPartidasPublicas";
+import { CarruselNoticias } from "./CarruselNoticias";
 import { PanelAvatar } from "./PanelAvatar";
 import { PanelBoletas } from "./PanelBoletas";
 import { PanelControles } from "./PanelControles";
+import { PanelMisiones } from "./PanelMisiones";
 import { PanelProyectos } from "./PanelProyectos";
 
 export type SeccionMenuJuego =
   | "ninguna"
   | "crear"
   | "unirse"
+  | "misiones"
   | "proyectos"
   | "boletas"
   | "perfil"
@@ -69,6 +99,9 @@ interface Props {
   boletas: BoletaGuardada[];
   onVerBoleta: (b: BoletaGuardada) => void;
   onEliminarBoleta: (id: string) => void;
+  estadoMisiones: EstadoMisionesJugador;
+  onReclamarMision: (misionId: string) => void;
+  onReclamarTodasMisiones: () => void;
   modelo: ModeloFireworksId;
   onCambiarModelo: (m: ModeloFireworksId) => void;
   apiKeyOpcional: string;
@@ -82,10 +115,15 @@ interface Props {
   avatar: ConfigAvatar;
   onCambiarAvatar: (a: ConfigAvatar) => void;
   onCambioSeccionCamara: (enAvatar: boolean) => void;
+  enfoqueAvatar?: EnfoqueCamaraAvatar;
+  onCambiarEnfoqueAvatar?: (e: EnfoqueCamaraAvatar) => void;
+  onProbarSaludoAvatar?: () => void;
   onCrearPartida: (
     nombreSala: string,
     modoJuego: ModoJuegoSala,
-    visibilidad: VisibilidadSala
+    visibilidad: VisibilidadSala,
+    configPersonalizada?: ConfigPersonalizadaSala,
+    configPitch?: ConfigPitchSala
   ) => Promise<void>;
   onUnirsePartida: (salaId: string) => Promise<void>;
 }
@@ -109,6 +147,9 @@ export function MenuPartidas({
   boletas,
   onVerBoleta,
   onEliminarBoleta,
+  estadoMisiones,
+  onReclamarMision,
+  onReclamarTodasMisiones,
   modelo,
   onCambiarModelo,
   apiKeyOpcional,
@@ -122,6 +163,9 @@ export function MenuPartidas({
   avatar,
   onCambiarAvatar,
   onCambioSeccionCamara,
+  enfoqueAvatar = "cuerpo",
+  onCambiarEnfoqueAvatar,
+  onProbarSaludoAvatar,
   onCrearPartida,
   onUnirsePartida
 }: Props) {
@@ -131,6 +175,12 @@ export function MenuPartidas({
   const [nombreSala, setNombreSala] = useState("Defensa Pensión Señora Miriam");
   const [modoJuego, setModoJuego] = useState<ModoJuegoSala>("practica");
   const [visibilidadSala, setVisibilidadSala] = useState<VisibilidadSala>("publica");
+  const [configPersonalizada, setConfigPersonalizada] = useState<ConfigPersonalizadaSala>({
+    ...CONFIG_PERSONALIZADA_DEFECTO
+  });
+  const [configPitch, setConfigPitch] = useState<ConfigPitchSala>({
+    ...CONFIG_PITCH_DEFECTO
+  });
   const [cargandoPdf, setCargandoPdf] = useState(false);
   const [progresoPdf, setProgresoPdf] = useState("");
   const [errorPdf, setErrorPdf] = useState<string | null>(null);
@@ -217,7 +267,9 @@ export function MenuPartidas({
       await onCrearPartida(
         nombreSala.trim() || "Defensa Pensión Señora Miriam",
         modoJuego,
-        visibilidadSala
+        visibilidadSala,
+        modoJuego === "personalizada" ? configPersonalizada : undefined,
+        modoJuego === "pitch" ? configPitch : undefined
       );
     } catch (err) {
       setErrorSala(err instanceof Error ? err.message : String(err));
@@ -276,6 +328,26 @@ export function MenuPartidas({
         </div>
 
         <div className="flex items-center gap-2.5">
+          {(() => {
+            const niv = calcularNivelDesdeXp(estadoMisiones.xpTotal);
+            return (
+              <button
+                type="button"
+                onMouseEnter={reproducirHoverMenu}
+                onClick={() => seleccionarSeccion("misiones")}
+                title={`${niv.titulo} · ${niv.xpEnNivel}/${niv.xpSiguienteNivel} XP`}
+                className="game-cut-sm hidden items-center gap-2 border border-amber-400/40 bg-black/65 px-3 py-1.5 backdrop-blur-sm transition hover:border-amber-400 sm:flex"
+              >
+                <span className="font-mono text-[10px] font-extrabold uppercase text-amber-400">
+                  NV.{niv.nivel}
+                </span>
+                <span className="font-mono text-[10px] font-bold uppercase text-stone-200">
+                  {niv.titulo}
+                </span>
+              </button>
+            );
+          })()}
+
           <div className="game-cut-sm flex items-center gap-2.5 border border-white/10 bg-black/60 px-3.5 py-1.5 backdrop-blur-sm">
             <span className="font-mono text-[10px] uppercase text-stone-400">CUENTA</span>
             <span className="font-mono text-xs font-bold uppercase text-white">
@@ -309,17 +381,17 @@ export function MenuPartidas({
         </div>
       </div>
 
-      {/* ZONA CENTRAL: SELECTOR FULL-SCREEN DE 3 MODOS O MENÚ PRINCIPAL + DRAWER */}
+      {/* ZONA CENTRAL: SELECTOR FULL-SCREEN DE 4 MODOS O MENÚ PRINCIPAL + DRAWER */}
       {seccion === "crear" && pasoCrear === "modos" ? (
-        <div className="pointer-events-auto relative z-10 flex flex-1 flex-col items-center justify-center overflow-y-auto px-6 py-2 md:px-10">
-          <div className="w-full max-w-6xl space-y-3">
+        <div className="pointer-events-auto relative z-10 flex flex-1 flex-col items-center overflow-y-auto px-5 py-2 md:px-8">
+          <div className="my-auto w-full max-w-7xl space-y-2.5">
             {/* Cabecera del selector de modos */}
-            <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <div className="font-mono text-[10px] font-bold uppercase tracking-[0.26em] text-amber-400">
                   SELECCIÓN DE MODO · THE COMMITTEE
                 </div>
-                <h2 className="font-game text-4xl font-extrabold uppercase leading-none text-white md:text-5xl">
+                <h2 className="font-game text-3xl font-extrabold uppercase leading-none text-white md:text-4xl">
                   ELIGE CÓMO JUGAR
                 </h2>
               </div>
@@ -328,20 +400,20 @@ export function MenuPartidas({
                 type="button"
                 onMouseEnter={reproducirHoverMenu}
                 onClick={() => seleccionarSeccion("ninguna")}
-                className="hud-glass game-cut-sm inline-flex items-center gap-2 px-4 py-2 font-mono text-[11px] font-bold uppercase text-stone-300 transition hover:border-amber-400/60 hover:text-amber-300"
+                className="hud-glass game-cut-sm inline-flex items-center gap-2 px-4 py-1.5 font-mono text-[11px] font-bold uppercase text-stone-300 transition hover:border-amber-400/60 hover:text-amber-300"
               >
                 <ArrowLeft className="h-3.5 w-3.5" /> VOLVER AL MENÚ
               </button>
             </div>
 
-            {/* 3 TARJETAS VERTICALES ALTAS: ARTE PROTAGONISTA ARRIBA + TEXTO COMPACTO ABAJO */}
-            <div className="grid grid-cols-1 items-stretch gap-6 md:grid-cols-3">
-              {/* IZQUIERDA: SANDBOX (ACTIVADA) */}
+            {/* 4 TARJETAS VERTICALES ALTAS: ARTE PROTAGONISTA ARRIBA + TEXTO COMPACTO ABAJO */}
+            <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {/* 1: SANDBOX (ACTIVADA) */}
               <button
                 type="button"
                 onMouseEnter={reproducirHoverMenu}
                 onClick={() => elegirModoYConfigurar("sandbox")}
-                className="game-cut group relative flex h-[70vh] min-h-[600px] max-h-[760px] flex-col justify-between overflow-hidden border border-pink-500/45 bg-[#09070E] text-left shadow-[0_24px_70px_rgba(0,0,0,0.75)] transition duration-300 hover:-translate-y-2 hover:border-pink-400 hover:shadow-[0_0_60px_rgba(236,72,153,0.4)]"
+                className="game-cut group relative flex h-[52vh] min-h-[400px] max-h-[540px] flex-col justify-between overflow-hidden border border-pink-500/45 bg-[#09070E] text-left shadow-[0_24px_70px_rgba(0,0,0,0.75)] transition duration-300 hover:-translate-y-1.5 hover:border-pink-400 hover:shadow-[0_0_60px_rgba(236,72,153,0.4)]"
               >
                 {/* Textura de fondo completa */}
                 <img
@@ -350,22 +422,22 @@ export function MenuPartidas({
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
                 />
                 {/* Scrim corto solo en el tercio inferior */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-[#08050E] via-[#08050E]/92 via-55% to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-[#08050E] via-[#08050E]/92 via-55% to-transparent" />
 
                 {/* Pill discreta arriba a la izquierda */}
-                <div className="relative z-10 p-4">
+                <div className="relative z-10 p-3.5">
                   <span className="game-cut-sm border border-pink-400/50 bg-black/75 px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-widest text-pink-300 backdrop-blur-sm">
                     ● DISPONIBLE
                   </span>
                 </div>
 
                 {/* Contenido compacto bien abajo para dejar lucir toda la ilustración */}
-                <div className="relative z-10 mt-auto space-y-2.5 px-5 pb-5 pt-8">
+                <div className="relative z-10 mt-auto space-y-2.5 px-4 pb-4 pt-8">
                   <div>
-                    <div className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-pink-400">
-                      MODO LIBRE Y CAOS · [B] OBJETOS · [G] EMOTES · ???
+                    <div className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-pink-400">
+                      MODO LIBRE · [B] OBJETOS · [G] EMOTES
                     </div>
-                    <h3 className="font-game mt-0.5 text-4xl font-extrabold uppercase leading-none text-white drop-shadow">
+                    <h3 className="font-game mt-0.5 text-3xl font-extrabold uppercase leading-none text-white drop-shadow xl:text-4xl">
                       SANDBOX
                     </h3>
                     <p className="mt-1 text-[11px] leading-snug text-stone-200/95">
@@ -380,12 +452,12 @@ export function MenuPartidas({
                 </div>
               </button>
 
-              {/* CENTRO: DEFENSA DE TÍTULO (DESTACADA Y ACTIVADA) */}
+              {/* 2: DEFENSA DE TÍTULO (DESTACADA Y ACTIVADA) */}
               <button
                 type="button"
                 onMouseEnter={reproducirHoverMenu}
                 onClick={() => elegirModoYConfigurar("practica")}
-                className="game-cut group relative flex h-[70vh] min-h-[600px] max-h-[760px] flex-col justify-between overflow-hidden border-2 border-amber-400 bg-[#09080D] text-left shadow-[0_0_80px_rgba(245,158,11,0.3)] transition duration-300 md:-translate-y-1.5 md:scale-[1.02] hover:-translate-y-3 hover:shadow-[0_0_100px_rgba(245,158,11,0.45)]"
+                className="game-cut group relative flex h-[52vh] min-h-[400px] max-h-[540px] flex-col justify-between overflow-hidden border-2 border-amber-400 bg-[#09080D] text-left shadow-[0_0_80px_rgba(245,158,11,0.3)] transition duration-300 lg:-translate-y-1 lg:scale-[1.015] hover:-translate-y-2 hover:shadow-[0_0_100px_rgba(245,158,11,0.45)]"
               >
                 {/* Textura de fondo completa */}
                 <img
@@ -394,20 +466,20 @@ export function MenuPartidas({
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
                 />
                 {/* Scrim corto solo en el tercio inferior */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-[#09070B] via-[#09070B]/92 via-55% to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-[#09070B] via-[#09070B]/92 via-55% to-transparent" />
 
-                <div className="relative z-10 p-4">
+                <div className="relative z-10 p-3.5">
                   <span className="game-cut-sm bg-amber-500 px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-widest text-stone-950 shadow">
                     ★ MODO PRINCIPAL
                   </span>
                 </div>
 
-                <div className="relative z-10 mt-auto space-y-2.5 px-5 pb-5 pt-8">
+                <div className="relative z-10 mt-auto space-y-2.5 px-4 pb-4 pt-8">
                   <div>
-                    <div className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-amber-400">
-                      SIMULACIÓN FORMAL · 3 JUECES IA · BOLETA S–D
+                    <div className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-amber-400">
+                      FORMAL · 3 JUECES IA · BOLETA S–D
                     </div>
-                    <h3 className="font-game mt-0.5 text-4xl font-extrabold uppercase leading-none text-white drop-shadow">
+                    <h3 className="font-game mt-0.5 text-3xl font-extrabold uppercase leading-none text-white drop-shadow xl:text-4xl">
                       DEFENSA DE TÍTULO
                     </h3>
                     <p className="mt-1 text-[11px] leading-snug text-stone-100/95">
@@ -416,18 +488,60 @@ export function MenuPartidas({
                     </p>
                   </div>
 
-                  <div className="game-cut-sm flex w-full items-center justify-center gap-2 bg-amber-500 py-3 font-game text-2xl font-extrabold uppercase tracking-wider text-stone-950 shadow-[0_0_30px_rgba(245,158,11,0.4)] transition group-hover:bg-amber-400">
-                    <Play className="h-5 w-5 fill-current" /> JUGAR DEFENSA
+                  <div className="game-cut-sm flex w-full items-center justify-center gap-2 bg-amber-500 py-2.5 font-game text-xl font-extrabold uppercase tracking-wider text-stone-950 shadow-[0_0_30px_rgba(245,158,11,0.4)] transition group-hover:bg-amber-400">
+                    <Play className="h-4 w-4 fill-current" /> JUGAR DEFENSA
                   </div>
                 </div>
               </button>
 
-              {/* DERECHA: DEFENSA PVP (DESHABILITADA · PRÓXIMAMENTE) */}
+              {/* 3: MODO PITCH (DESHABILITADA · PRÓXIMAMENTE) */}
               <button
                 type="button"
                 disabled
                 aria-disabled="true"
-                className="game-cut relative flex h-[70vh] min-h-[600px] max-h-[760px] cursor-not-allowed flex-col justify-between overflow-hidden border border-red-500/30 bg-[#08070B] text-left opacity-85 grayscale-[22%]"
+                className="game-cut relative flex h-[52vh] min-h-[400px] max-h-[540px] cursor-not-allowed flex-col justify-between overflow-hidden border border-yellow-500/35 bg-[#09080C] text-left opacity-85 grayscale-[22%]"
+              >
+                {/* Textura de fondo completa */}
+                <img
+                  src={imgTarjetaPitch}
+                  alt="Modo Pitch Próximamente"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
+                />
+                {/* Scrim corto solo en el tercio inferior */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[48%] bg-gradient-to-t from-[#08070B] via-[#08070B]/94 via-58% to-transparent" />
+
+                <div className="relative z-10 p-3.5">
+                  <span className="game-cut-sm inline-flex items-center gap-1.5 border border-yellow-400/50 bg-black/85 px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-widest text-yellow-300 backdrop-blur-sm">
+                    <Lock className="h-3 w-3" /> PRONTO
+                  </span>
+                </div>
+
+                <div className="relative z-10 mt-auto space-y-2.5 px-4 pb-4 pt-8">
+                  <div>
+                    <div className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-yellow-400">
+                      5 MIN · GRAN AUDITORIO · 5 ESPECIALISTAS IA
+                    </div>
+                    <h3 className="font-game mt-0.5 text-3xl font-extrabold uppercase leading-none text-stone-200 drop-shadow xl:text-4xl">
+                      MODO PITCH
+                    </h3>
+                    <p className="mt-1 text-[11px] leading-snug text-stone-300">
+                      Presenta, convence e impacta ante público reactivo, eventos en vivo y Pitch
+                      Report.
+                    </p>
+                  </div>
+
+                  <div className="game-cut-sm flex w-full items-center justify-center gap-2 border border-white/15 bg-black/70 py-2.5 font-game text-xl font-extrabold uppercase tracking-wider text-stone-300 backdrop-blur-sm">
+                    <Lock className="h-4 w-4" /> PRONTO
+                  </div>
+                </div>
+              </button>
+
+              {/* 4: DEFENSA PVP (DESHABILITADA · PRÓXIMAMENTE) */}
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="game-cut relative flex h-[52vh] min-h-[400px] max-h-[540px] cursor-not-allowed flex-col justify-between overflow-hidden border border-red-500/30 bg-[#08070B] text-left opacity-85 grayscale-[22%]"
               >
                 {/* Textura de fondo completa */}
                 <img
@@ -436,20 +550,20 @@ export function MenuPartidas({
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
                 />
                 {/* Scrim corto solo en el tercio inferior */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[44%] bg-gradient-to-t from-[#08060A] via-[#08060A]/92 via-55% to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[46%] bg-gradient-to-t from-[#08060A] via-[#08060A]/92 via-55% to-transparent" />
 
-                <div className="relative z-10 p-4">
+                <div className="relative z-10 p-3.5">
                   <span className="game-cut-sm inline-flex items-center gap-1.5 border border-red-500/50 bg-red-950/85 px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase tracking-widest text-red-200 backdrop-blur-sm">
                     <Lock className="h-3 w-3" /> PRÓXIMAMENTE
                   </span>
                 </div>
 
-                <div className="relative z-10 mt-auto space-y-2.5 px-5 pb-5 pt-8">
+                <div className="relative z-10 mt-auto space-y-2.5 px-4 pb-4 pt-8">
                   <div>
-                    <div className="font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-red-400">
+                    <div className="font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-red-400">
                       HASTA 8 JUG. · EXPOSITORES VS COMISIÓN
                     </div>
-                    <h3 className="font-game mt-0.5 text-4xl font-extrabold uppercase leading-none text-stone-200 drop-shadow">
+                    <h3 className="font-game mt-0.5 text-3xl font-extrabold uppercase leading-none text-stone-200 drop-shadow xl:text-4xl">
                       DEFENSA PVP
                     </h3>
                     <p className="mt-1 text-[11px] leading-snug text-stone-300">
@@ -463,6 +577,38 @@ export function MenuPartidas({
                 </div>
               </button>
             </div>
+
+            {/* BARRA INFERIOR: PARTIDA PERSONALIZADA (PRÓXIMAMENTE) */}
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="game-cut flex w-full cursor-not-allowed items-center justify-between gap-3 border border-white/15 bg-gradient-to-r from-[#09121B]/80 via-[#0B0E17]/85 to-[#100D14]/85 px-5 py-2.5 text-left opacity-70 grayscale-[35%] shadow-[0_14px_45px_rgba(0,0,0,0.55)] backdrop-blur-md"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="game-cut-sm flex h-10 w-10 shrink-0 items-center justify-center border border-white/15 bg-white/5 text-stone-400">
+                  <SlidersHorizontal className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-game text-2xl font-extrabold uppercase leading-none tracking-wider text-stone-300">
+                      PARTIDA PERSONALIZADA
+                    </span>
+                    <span className="inline-flex items-center gap-1 border border-red-500/45 bg-red-950/80 px-2 py-0.5 font-mono text-[9px] font-extrabold uppercase text-red-200">
+                      <Lock className="h-2.5 w-2.5" /> PRÓXIMAMENTE
+                    </span>
+                  </div>
+                  <p className="mt-0.5 font-mono text-[10px] text-stone-400">
+                    Combina Defensa de Título con Sandbox, Easter Egg, cupo y roles manuales de
+                    Expositor o Jurado.
+                  </p>
+                </div>
+              </div>
+
+              <div className="game-cut-sm inline-flex shrink-0 items-center gap-1.5 border border-white/15 bg-black/60 px-4 py-2 font-game text-base font-extrabold uppercase tracking-wider text-stone-400">
+                <Lock className="h-3.5 w-3.5" /> PRÓXIMAMENTE
+              </div>
+            </button>
           </div>
         </div>
       ) : seccion === "crear" && pasoCrear === "configurar" ? (
@@ -476,11 +622,15 @@ export function MenuPartidas({
                   className={`game-cut-sm flex h-14 w-14 items-center justify-center border-2 ${
                     modoJuego === "sandbox"
                       ? "border-pink-400 bg-pink-500/20 text-pink-300 shadow-[0_0_30px_rgba(236,72,153,0.3)]"
-                      : "border-amber-400 bg-amber-500/20 text-amber-300 shadow-[0_0_30px_rgba(245,158,11,0.3)]"
+                      : modoJuego === "personalizada"
+                        ? "border-cyan-400 bg-cyan-500/20 text-cyan-300 shadow-[0_0_30px_rgba(34,211,238,0.3)]"
+                        : "border-amber-400 bg-amber-500/20 text-amber-300 shadow-[0_0_30px_rgba(245,158,11,0.3)]"
                   }`}
                 >
                   {modoJuego === "sandbox" ? (
                     <Sparkles className="h-7 w-7" />
+                  ) : modoJuego === "personalizada" ? (
+                    <SlidersHorizontal className="h-7 w-7" />
                   ) : (
                     <GraduationCap className="h-7 w-7" />
                   )}
@@ -488,13 +638,23 @@ export function MenuPartidas({
                 <div>
                   <div
                     className={`font-mono text-[10px] font-bold uppercase tracking-[0.24em] ${
-                      modoJuego === "sandbox" ? "text-pink-400" : "text-amber-400"
+                      modoJuego === "sandbox"
+                        ? "text-pink-400"
+                        : modoJuego === "personalizada"
+                          ? "text-cyan-400"
+                          : "text-amber-400"
                     }`}
                   >
                     BRIEFING DE PARTIDA · CONFIGURAR SALA
                   </div>
                   <h2 className="font-game text-4xl font-extrabold uppercase leading-none text-white md:text-5xl">
-                    {modoJuego === "sandbox" ? "MODO SANDBOX" : "DEFENSA DE TÍTULO"}
+                    {modoJuego === "sandbox"
+                      ? "MODO SANDBOX"
+                      : modoJuego === "personalizada"
+                        ? "PARTIDA PERSONALIZADA"
+                        : modoJuego === "pitch"
+                          ? "MODO PITCH · ESCENARIO"
+                          : "DEFENSA DE TÍTULO"}
                   </h2>
                 </div>
               </div>
@@ -761,6 +921,300 @@ export function MenuPartidas({
                     </div>
                   </div>
 
+                  {/* PANEL DE CONFIGURACIÓN DEL MODO PITCH */}
+                  {modoJuego === "pitch" && (
+                    <div className="space-y-3 border border-amber-400/40 bg-amber-500/10 p-3.5">
+                      <div className="flex items-center justify-between border-b border-amber-400/20 pb-2">
+                        <span className="font-mono text-[10px] font-extrabold uppercase tracking-[0.2em] text-amber-300">
+                          CONFIGURACIÓN · THE COMMITTEE PITCH
+                        </span>
+                        <span className="font-mono text-[9px] uppercase text-stone-300">
+                          AUDITORIO DE CONFERENCIAS
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="font-mono text-[9px] font-bold uppercase text-stone-300">
+                          MODALIDAD DEL PITCH
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                          {(
+                            [
+                              { id: "startup", label: "Startup Pitch" },
+                              { id: "tech", label: "Tech Pitch" },
+                              { id: "public_speaking", label: "Public Speaking" },
+                              { id: "pitch_battle", label: "Pitch Battle" }
+                            ] as { id: SubmodoPitch; label: string }[]
+                          ).map((sm) => (
+                            <button
+                              key={sm.id}
+                              type="button"
+                              onClick={() => {
+                                reproducirClickMenu();
+                                setConfigPitch((prev) => ({ ...prev, submodo: sm.id }));
+                              }}
+                              className={`border px-2 py-1.5 font-mono text-[10px] font-extrabold uppercase transition ${
+                                configPitch.submodo === sm.id
+                                  ? "border-amber-400 bg-amber-500 text-stone-950"
+                                  : "border-white/15 bg-black/55 text-stone-300 hover:border-amber-400/60"
+                              }`}
+                            >
+                              {sm.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <div className="font-mono text-[9px] font-bold uppercase text-stone-300">
+                            DENSIDAD DEL PÚBLICO (FPS)
+                          </div>
+                          <div className="grid grid-cols-3 gap-1">
+                            {(
+                              [
+                                { id: "baja", label: "80" },
+                                { id: "media", label: "112" },
+                                { id: "alta", label: "144" }
+                              ] as { id: DensidadPublicoPitch; label: string }[]
+                            ).map((den) => (
+                              <button
+                                key={den.id}
+                                type="button"
+                                onClick={() => {
+                                  reproducirClickMenu();
+                                  setConfigPitch((prev) => ({ ...prev, densidadPublico: den.id }));
+                                }}
+                                className={`py-1.5 font-mono text-[10px] font-extrabold uppercase transition ${
+                                  configPitch.densidadPublico === den.id
+                                    ? "bg-amber-400 text-stone-950"
+                                    : "border border-white/15 bg-black/55 text-stone-300"
+                                }`}
+                              >
+                                {den.label} ESP.
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="font-mono text-[9px] font-bold uppercase text-stone-300">
+                            EVENTOS DINÁMICOS EN VIVO
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              reproducirClickMenu();
+                              setConfigPitch((prev) => ({
+                                ...prev,
+                                eventosDinamicos: !prev.eventosDinamicos
+                              }));
+                            }}
+                            className={`flex w-full items-center justify-between border px-3 py-1.5 font-mono text-[10px] font-extrabold uppercase transition ${
+                              configPitch.eventosDinamicos
+                                ? "border-emerald-400/70 bg-emerald-500/20 text-emerald-200"
+                                : "border-white/15 bg-black/55 text-stone-400"
+                            }`}
+                          >
+                            <span>Fallo proyector / Pregunta pública</span>
+                            <span>{configPitch.eventosDinamicos ? "ON" : "OFF"}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* PANEL DE REGLAS PERSONALIZADAS (solo en modo Personalizada) */}
+                  {modoJuego === "personalizada" && (
+                    <div className="space-y-3 border border-cyan-500/35 bg-cyan-950/20 p-3.5">
+                      <div className="flex items-center justify-between border-b border-cyan-500/20 pb-2">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-extrabold uppercase tracking-[0.2em] text-cyan-300">
+                          <SlidersHorizontal className="h-3.5 w-3.5" /> REGLAS PERSONALIZADAS
+                        </span>
+                        <span className="font-mono text-[9px] uppercase text-stone-400">
+                          BASE: DEFENSA DE TÍTULO
+                        </span>
+                      </div>
+
+                      {/* Cupo y Tiempo objetivo */}
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="space-y-1">
+                          <div className="font-mono text-[9px] font-bold uppercase text-stone-400">
+                            CUPO MÁXIMO ({configPersonalizada.maxJugadores} JUG.)
+                          </div>
+                          <div className="grid grid-cols-8 gap-1">
+                            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
+                              <button
+                                key={n}
+                                type="button"
+                                onClick={() => {
+                                  reproducirClickMenu();
+                                  setConfigPersonalizada((prev) => ({ ...prev, maxJugadores: n }));
+                                }}
+                                className={`py-1 font-mono text-[11px] font-extrabold transition ${
+                                  configPersonalizada.maxJugadores === n
+                                    ? "bg-cyan-400 text-stone-950"
+                                    : "border border-white/10 bg-black/60 text-stone-300 hover:border-cyan-400/60"
+                                }`}
+                              >
+                                {n}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="font-mono text-[9px] font-bold uppercase text-stone-400">
+                            TIEMPO OBJETIVO
+                          </div>
+                          <div className="grid grid-cols-4 gap-1">
+                            {[
+                              { seg: 180, label: "03:00" },
+                              { seg: 300, label: "05:00" },
+                              { seg: 420, label: "07:00" },
+                              { seg: 600, label: "10:00" }
+                            ].map((opt) => (
+                              <button
+                                key={opt.seg}
+                                type="button"
+                                onClick={() => {
+                                  reproducirClickMenu();
+                                  setConfigPersonalizada((prev) => ({
+                                    ...prev,
+                                    duracionObjetivoSeg: opt.seg
+                                  }));
+                                }}
+                                className={`py-1 font-mono text-[10px] font-extrabold transition ${
+                                  configPersonalizada.duracionObjetivoSeg === opt.seg
+                                    ? "bg-cyan-400 text-stone-950"
+                                    : "border border-white/10 bg-black/60 text-stone-300 hover:border-cyan-400/60"
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Toggles de funciones */}
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            {
+                              key: "permitirObjetosSandbox",
+                              label: "Objetos Sandbox [B]",
+                              desc: "Tomate, zapato, café, golpe"
+                            },
+                            {
+                              key: "permitirEmotes",
+                              label: "Emotes 3D [G]",
+                              desc: "Rueda de gestos en vivo"
+                            },
+                            {
+                              key: "permitirEasterEgg",
+                              label: "Easter Egg (???)",
+                              desc: "Esquina secreta y PIN 6767"
+                            },
+                            {
+                              key: "habilitarRondaPreguntas",
+                              label: "Ronda Preguntas IA",
+                              desc: "Evaluación al terminar"
+                            }
+                          ] as const
+                        ).map((item) => {
+                          const activo = configPersonalizada[item.key];
+                          return (
+                            <button
+                              key={item.key}
+                              type="button"
+                              onClick={() => {
+                                reproducirClickMenu();
+                                setConfigPersonalizada((prev) => ({
+                                  ...prev,
+                                  [item.key]: !prev[item.key]
+                                }));
+                              }}
+                              className={`flex items-center justify-between gap-2 border px-2.5 py-2 text-left transition ${
+                                activo
+                                  ? "border-cyan-400/70 bg-cyan-500/15 text-white"
+                                  : "border-white/10 bg-black/50 text-stone-400 hover:border-white/25"
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate font-mono text-[10px] font-bold uppercase">
+                                  {item.label}
+                                </div>
+                                <div className="truncate font-mono text-[8px] text-stone-400">
+                                  {item.desc}
+                                </div>
+                              </div>
+                              <span
+                                className={`shrink-0 px-1.5 py-0.5 font-mono text-[9px] font-extrabold ${
+                                  activo
+                                    ? "bg-emerald-500 text-stone-950"
+                                    : "bg-white/10 text-stone-400"
+                                }`}
+                              >
+                                {activo ? "ON" : "OFF"}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* Roles Expositor / Jurado */}
+                      <div className="space-y-1">
+                        <div className="font-mono text-[9px] font-bold uppercase text-stone-400">
+                          ROLES (EXPOSITOR / JURADO)
+                        </div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(
+                            [
+                              {
+                                id: "todos_expositores",
+                                label: "TODOS EXPOSITORES",
+                                sub: "Vs. 3 profesores IA"
+                              },
+                              {
+                                id: "manual",
+                                label: "MANUAL EN LOBBY",
+                                sub: "Tú eliges quién evalúa"
+                              },
+                              {
+                                id: "aleatorio",
+                                label: "SORTEO ALEATORIO",
+                                sub: "Roles al azar al iniciar"
+                              }
+                            ] as { id: ModoRolesPersonalizada; label: string; sub: string }[]
+                          ).map((r) => {
+                            const activo = configPersonalizada.modoRoles === r.id;
+                            return (
+                              <button
+                                key={r.id}
+                                type="button"
+                                onClick={() => {
+                                  reproducirClickMenu();
+                                  setConfigPersonalizada((prev) => ({ ...prev, modoRoles: r.id }));
+                                }}
+                                className={`border px-2 py-1.5 text-left transition ${
+                                  activo
+                                    ? "border-amber-400 bg-amber-500/20 text-white"
+                                    : "border-white/10 bg-black/50 text-stone-400 hover:border-white/25"
+                                }`}
+                              >
+                                <div className="font-mono text-[9px] font-extrabold uppercase">
+                                  {r.label}
+                                </div>
+                                <div className="font-mono text-[8px] text-stone-400">{r.sub}</div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
                   {/* Biblioteca rápida en 1 clic */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -943,6 +1397,130 @@ export function MenuPartidas({
           }}
           onVolver={() => seleccionarSeccion("ninguna")}
         />
+      ) : seccion === "perfil" ? (
+        /* ==================== ESTUDIO FULL-SCREEN DE AVATAR 3D ==================== */
+        <div className="pointer-events-none relative z-10 flex flex-1 items-stretch justify-between gap-6 overflow-hidden px-6 py-2 md:px-10">
+          {/* Columna izquierda: Panel del Estudio de Avatar */}
+          <div className="pointer-events-auto game-cut flex max-h-[78vh] w-full max-w-[540px] flex-col overflow-hidden border border-amber-400/35 bg-[#090810]/92 shadow-[0_28px_90px_rgba(0,0,0,0.85)] backdrop-blur-md">
+            {/* Cabecera del Estudio */}
+            <div className="flex items-center justify-between border-b border-white/10 bg-gradient-to-r from-amber-500/15 via-black/40 to-transparent px-5 py-3.5">
+              <div>
+                <div className="font-mono text-[9px] font-extrabold uppercase tracking-[0.24em] text-amber-400">
+                  THE COMMITTEE // ESTUDIO DE AVATAR 3D
+                </div>
+                <h2 className="font-game text-3xl font-extrabold uppercase leading-none text-white">
+                  PERSONALIZAR AVATAR
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                onMouseEnter={reproducirHoverMenu}
+                onClick={() => seleccionarSeccion("ninguna")}
+                className="hud-glass game-cut-sm inline-flex items-center gap-1.5 px-3.5 py-1.5 font-mono text-[10px] font-bold uppercase text-stone-200 transition hover:border-amber-400 hover:text-amber-300"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" /> VOLVER
+              </button>
+            </div>
+
+            {/* Contenido scrollable del editor */}
+            <div className="flex-1 overflow-y-auto p-4">
+              <PanelAvatar
+                avatar={avatar}
+                onCambiarAvatar={onCambiarAvatar}
+                ocultarPreview3D
+                onSugerirEnfoque={onCambiarEnfoqueAvatar}
+              />
+            </div>
+
+            {/* Barra de acciones rápidas al pie del panel */}
+            <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-black/65 px-4 py-2.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onMouseEnter={reproducirHoverMenu}
+                  onClick={() => {
+                    reproducirClickMenu();
+                    onCambiarAvatar(generarAvatarAleatorio());
+                  }}
+                  className="game-cut-sm inline-flex items-center gap-1.5 border border-amber-400/50 bg-amber-500/20 px-3 py-1.5 font-mono text-[10px] font-extrabold uppercase text-amber-200 transition hover:bg-amber-500/30"
+                >
+                  <Shuffle className="h-3.5 w-3.5" /> ALEATORIO
+                </button>
+                <button
+                  type="button"
+                  onMouseEnter={reproducirHoverMenu}
+                  onClick={() => {
+                    reproducirClickMenu();
+                    onCambiarAvatar({ ...AVATAR_DEFECTO });
+                  }}
+                  className="game-cut-sm inline-flex items-center gap-1.5 border border-white/15 bg-black/60 px-3 py-1.5 font-mono text-[10px] font-bold uppercase text-stone-300 transition hover:border-white/35 hover:text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> RESTABLECER
+                </button>
+              </div>
+              <button
+                type="button"
+                onMouseEnter={reproducirHoverMenu}
+                onClick={() => seleccionarSeccion("ninguna")}
+                className="game-cut-sm bg-amber-500 px-4 py-1.5 font-game text-lg font-extrabold uppercase tracking-wider text-stone-950 transition hover:bg-amber-400"
+              >
+                LISTO
+              </button>
+            </div>
+          </div>
+
+          {/* Mitad derecha despejada para el Avatar 3D + Controles flotantes de cámara y saludo */}
+          <div className="pointer-events-none hidden flex-1 flex-col items-end justify-between py-2 md:flex">
+            <div className="pointer-events-auto game-cut-sm flex items-center gap-2 border border-amber-400/35 bg-black/70 px-3.5 py-2 backdrop-blur-md">
+              <Camera className="h-3.5 w-3.5 text-amber-400" />
+              <span className="font-mono text-[9px] font-extrabold uppercase tracking-[0.2em] text-stone-400">
+                CÁMARA
+              </span>
+              {(
+                [
+                  { id: "cuerpo", label: "CUERPO" },
+                  { id: "rostro", label: "ROSTRO" },
+                  { id: "espalda", label: "ESPALDA" }
+                ] as const
+              ).map((cam) => (
+                <button
+                  key={cam.id}
+                  type="button"
+                  onMouseEnter={reproducirHoverMenu}
+                  onClick={() => {
+                    reproducirClickMenu();
+                    onCambiarEnfoqueAvatar?.(cam.id);
+                  }}
+                  className={`px-2.5 py-1 font-mono text-[10px] font-extrabold uppercase transition ${
+                    enfoqueAvatar === cam.id
+                      ? "bg-amber-500 text-stone-950"
+                      : "bg-white/5 text-stone-300 hover:bg-white/15 hover:text-white"
+                  }`}
+                >
+                  {cam.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="pointer-events-auto flex items-center gap-2.5">
+              <button
+                type="button"
+                onMouseEnter={reproducirHoverMenu}
+                onClick={() => {
+                  reproducirClickMenu();
+                  onProbarSaludoAvatar?.();
+                }}
+                className="hud-glass game-cut-sm inline-flex items-center gap-1.5 border border-amber-400/45 px-3.5 py-2 font-mono text-[10px] font-extrabold uppercase text-amber-200 transition hover:border-amber-300 hover:bg-amber-500/20"
+              >
+                <Hand className="h-3.5 w-3.5" /> PROBAR SALUDO
+              </button>
+              <div className="game-cut-sm border border-white/10 bg-black/65 px-3 py-2 font-mono text-[9px] font-bold uppercase tracking-[0.18em] text-stone-300 backdrop-blur-md">
+                ↔ ARRASTRA EL FONDO 3D PARA GIRAR 360°
+              </div>
+            </div>
+          </div>
+        </div>
       ) : (
       <div className="relative z-10 flex flex-1 items-center gap-8 overflow-hidden px-7 md:px-12">
         {/* Lista vertical estilo videojuego AAA */}
@@ -957,19 +1535,25 @@ export function MenuPartidas({
                 icono: Globe
               },
               {
-                id: "proyectos",
+                id: "misiones",
                 num: "03",
+                label: `MISIONES${contarMisionesReclamables(estadoMisiones) > 0 ? ` (${contarMisionesReclamables(estadoMisiones)})` : ""}`,
+                icono: Target
+              },
+              {
+                id: "proyectos",
+                num: "04",
                 label: `MIS PRESENTACIONES${proyectos.length > 0 ? ` (${proyectos.length})` : ""}`,
                 icono: FolderOpen
               },
               {
                 id: "boletas",
-                num: "04",
+                num: "05",
                 label: `MIS BOLETAS${boletas.length > 0 ? ` (${boletas.length})` : ""}`,
                 icono: Award
               },
-              { id: "perfil", num: "05", label: "PERSONALIZAR AVATAR", icono: Smile },
-              { id: "controles", num: "06", label: "CONTROLES", icono: SlidersHorizontal }
+              { id: "perfil", num: "06", label: "PERSONALIZAR AVATAR", icono: Smile },
+              { id: "controles", num: "07", label: "CONTROLES", icono: SlidersHorizontal }
             ] as const
           ).map((item) => {
             const activo = seccion === item.id;
@@ -1021,6 +1605,14 @@ export function MenuPartidas({
               </div>
             )}
 
+            {seccion === "misiones" && (
+              <PanelMisiones
+                estado={estadoMisiones}
+                onReclamarMision={onReclamarMision}
+                onReclamarTodas={onReclamarTodasMisiones}
+              />
+            )}
+
             {seccion === "proyectos" && (
               <PanelProyectos
                 proyectos={proyectos}
@@ -1038,24 +1630,6 @@ export function MenuPartidas({
                 onVerBoleta={onVerBoleta}
                 onEliminarBoleta={onEliminarBoleta}
               />
-            )}
-
-            {seccion === "perfil" && (
-              <div className="space-y-3">
-                <div className="border-b border-white/10 pb-2.5">
-                  <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-amber-400">
-                    ZOOM 3D EN VIVO · ARRASTRA TU PERSONAJE A LA DERECHA
-                  </div>
-                  <h2 className="font-game text-3xl font-extrabold uppercase text-white">
-                    PERSONALIZAR AVATAR
-                  </h2>
-                </div>
-                <PanelAvatar
-                  avatar={avatar}
-                  onCambiarAvatar={onCambiarAvatar}
-                  ocultarPreview3D
-                />
-              </div>
             )}
 
             {seccion === "controles" && (
@@ -1079,6 +1653,9 @@ export function MenuPartidas({
         )}
       </div>
       )}
+
+      {/* CARRUSEL DE NOTICIAS ARRIBA A LA DERECHA (solo en el Menú Principal) */}
+      {seccion === "ninguna" && <CarruselNoticias />}
 
       {/* PIE HUD INFERIOR */}
       <div className="pointer-events-none relative z-10 flex items-end justify-between gap-4 px-7 pb-4 md:px-12">

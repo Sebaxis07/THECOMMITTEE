@@ -1,11 +1,14 @@
 import type { ConfigAvatar } from "./avatarConfig";
 import type {
+  ConfigPersonalizadaSala,
+  ConfigPitchSala,
   EstadoLaserCompartido,
   EtapaIntroCompartida,
   EventoSandboxRed,
   LaminaCompartida,
   ModoJuegoSala,
   ResumenSalaLista,
+  RolPvp,
   SalaDefensa,
   VisibilidadSala
 } from "./salasTipos";
@@ -30,6 +33,8 @@ export async function listarSalas(): Promise<ResumenSalaLista[]> {
 export async function crearSala(params: {
   nombreSala: string;
   modoJuego: ModoJuegoSala;
+  configPersonalizada?: ConfigPersonalizadaSala;
+  configPitch?: ConfigPitchSala;
   visibilidad: VisibilidadSala;
   jugadorId: string;
   jugadorNombre: string;
@@ -41,6 +46,19 @@ export async function crearSala(params: {
   const data = await jsonRequest<{ sala: SalaDefensa }>("/api/salas", {
     method: "POST",
     body: JSON.stringify(params)
+  });
+  return data.sala;
+}
+
+export async function asignarRolJugadorSala(
+  salaId: string,
+  solicitanteId: string,
+  jugadorId: string,
+  rol: RolPvp
+): Promise<SalaDefensa> {
+  const data = await jsonRequest<{ sala: SalaDefensa }>(`/api/salas/${salaId}/rol`, {
+    method: "POST",
+    body: JSON.stringify({ solicitanteId, jugadorId, rol })
   });
   return data.sala;
 }

@@ -480,10 +480,19 @@ export function HudDefensa({
                       ? "text-pink-400"
                       : modoJuego === "pvp"
                         ? "text-red-400"
-                        : "text-amber-400"
+                        : modoJuego === "personalizada"
+                          ? "text-cyan-300"
+                          : "text-amber-400"
                   }
                 >
-                  INACAP · {modoJuego === "sandbox" ? "SANDBOX" : modoJuego === "pvp" ? "PVP" : "DEFENSA"}
+                  INACAP ·{" "}
+                  {modoJuego === "sandbox"
+                    ? "SANDBOX"
+                    : modoJuego === "pvp"
+                      ? "PVP"
+                      : modoJuego === "personalizada"
+                        ? "PERSONALIZADA"
+                        : "DEFENSA"}
                 </span>
                 <span
                   title={`${uso.totalTokens.toLocaleString("es-CL")} tokens · tope $${topeUsd.toFixed(2)} USD`}
@@ -544,7 +553,7 @@ export function HudDefensa({
           {modoCamara === "primera_persona" && !pointerLockActivo && (
             <div className="hud-animate-in bg-black/65 px-3 py-0.5 font-mono text-[10px] uppercase tracking-wider text-stone-300 backdrop-blur-sm">
               CLIC EN EL 3D PARA MIRAR · <span className="text-amber-300">{tMov}</span> CAMINAR ·{" "}
-              <span className="text-amber-300">ESC</span> CURSOR
+              <span className="text-amber-300">ESC</span> PAUSA
             </div>
           )}
         </div>
